@@ -1,6 +1,6 @@
 # Independent uPyStore client
 
-uPyStore 1.1.0 (`com.freakstudio.upystore`) reuses the official MicroPythonOS
+uPyStore 1.1.1 (`com.freakstudio.upystore`) reuses the official MicroPythonOS
 AppStore interface and management flows as an independently installed app.
 The official `com.micropythonos.appstore` remains the BadgeHub client. No board,
 firmware, framework or built-in AppStore source is changed by this branch.
@@ -39,6 +39,15 @@ archive; earlier videos retain their original version labels.
 Upstream discussion:
 https://github.com/MicroPythonOS/MicroPythonOS/issues/207
 
-Official PR submission is explicitly on hold. Organization-branch commits,
+The former shared integration was merged as official PR #415. This separate
+application is not a new official PR. Organization-branch commits,
 public app-store publication, official PR submission and official merge are
 separate states; this delivery does not publish an app or open/merge a PR.
+
+## Reviewed-fix refresh (2026-11-30)
+
+PR #415 async/extent extraction, guarded progress callbacks and failed-detail retry behavior are reused. Older firmware uses the framework installer fallback. Built-in AppStore files, settings and original receipts were preserved on D-Shell.
+
+Current results: docs/test-results/upystore-standalone-2026-11-30.md
+
+BadgeHub preparation: docs/releases/upystore-1.1.1/README.md (not published).
