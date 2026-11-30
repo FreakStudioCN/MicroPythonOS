@@ -1,0 +1,16 @@
+{
+  "name": "uPyStore",
+  "slug": "com.freakstudio.upystore",
+  "version": "1.1.1",
+  "publisher": "FreakStudio",
+  "badge": "mpos_api_0",
+  "description": "Browse, install and update MicroPythonOS apps from upystore.io.",
+  "long_description": "Independent application derived from the official AppStore. Includes categories, icons, Installed and Updates, version details, uninstall, Update All, settings and app-owned background update notifications. Downloads enforce package size, SHA256, safe paths and main/launcher validation with staged installation and rollback. The built-in AppStore is unchanged. Tested on D-Shell ESP32-S3 N16R8; all-store app compatibility is not claimed.",
+  "source_repository": "https://github.com/FreakStudioCN/MicroPythonOS/tree/feature/upystore-app",
+  "source_commit": "https://github.com/FreakStudioCN/MicroPythonOS/commit/c9ef98af15870e7d0f0f5074a50b3bcb5a30d02d",
+  "mpk_sha256": "73f69db25006390af1809bb3bde0235257f68863b70e406d22b48387b2ea5337",
+  "uploaded": false,
+  "release_state": "prepared_not_published",
+  "device_tests": "26 automated scoped device checks; user confirmed touch/scroll/uninstall/install/open/2+3=5/return",
+  "camera_video": "not recorded this round"
+}
