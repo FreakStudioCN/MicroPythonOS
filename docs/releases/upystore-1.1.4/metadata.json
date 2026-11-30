@@ -1,0 +1,14 @@
+{
+  "name": "uPyStore",
+  "slug": "com.freakstudio.upystore",
+  "publisher": "FreakStudio",
+  "version": "1.1.4",
+  "badge": "mpos_api_0",
+  "source_commit": "https://github.com/FreakStudioCN/MicroPythonOS/commit/8f80cd9640a6fb9e34be2780371d0ff7f8c42e30",
+  "description": "Independent MicroPythonOS storefront for upystore.io, with verified package installs and app-owned update notifications.",
+  "release_notes": "Preserve pending updates across notification entry, filtered search, failed requests and activity resume. Reject stale receipts for uninstalled apps, recheck update-only installation immediately before promotion, retain reconnect eligibility and avoid recursive render callbacks.",
+  "mpk_sha256": "6adf06265740ec8d53ef7d6cab204fd80ade9fadbfe7ac285355aaf5efd7aba4",
+  "uploaded": false,
+  "published": false,
+  "metadata_format": "form draft; not an upload API contract"
+}
