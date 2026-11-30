@@ -457,6 +457,7 @@ class InstallationTests(EnvironmentMixin, unittest.TestCase):
 
     def test_no_cross_source_background_update(self):
         self.manifest(Path("apps/com.example.upgrade"))
+        self.assertTrue(self.manager.is_installed_by_name("com.example.upgrade"))
         self.manager.is_update_available = lambda *args: True
         self.install.write_receipt('com.example.upgrade', {'version': '1.0.0', 'revision': 1, 'source': 'badgehub'})
         self.assertFalse(self.install.update_available('com.example.upgrade', '2.0.0', 2, 'upystore'))
