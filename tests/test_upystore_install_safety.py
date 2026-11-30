@@ -296,6 +296,75 @@ class TestInstallSafety(unittest.TestCase):
         self.assertIsNone(store.main_screen)
         self.assertEqual(store._icon_widgets, {})
 
+    def _missing_url_actions(self, failed=False, loading=False):
+        from mpos import TaskManager
+
+        detail = upystore_detail.UPyStoreDetail()
+        detail.app = type("App", (), {"fullname": "com.test.probe", "download_url": None})()
+        detail.install_button = Widget()
+        detail.install_label = Widget()
+        detail.install_label.set_text("Install")
+        detail._details_error = failed
+        detail._details_loading = loading
+        detail._action_in_progress = False
+        calls = []
+        detail.fetch_and_set_app_details = lambda: calls.append("fetch")
+        original = TaskManager.create_task
+        TaskManager.create_task = lambda coroutine: calls.append("task")
+        try:
+            detail.toggle_install(detail.app)
+            self.assertFalse(detail._action_in_progress)
+            self.assertEqual(detail.install_label.get_text(), "Install")
+        finally:
+            TaskManager.create_task = original
+        return calls
+
+    def test_missing_url_without_error_keeps_original_noop(self):
+        self.assertEqual(self._missing_url_actions(), [])
+
+    def test_missing_url_retries_failed_details(self):
+        self.assertEqual(self._missing_url_actions(failed=True), ["fetch", "task"])
+
+    def test_missing_url_does_not_repeat_loading_request(self):
+        self.assertEqual(self._missing_url_actions(failed=True, loading=True), [])
+
+    def test_paused_storage_progress_does_not_touch_label(self):
+        detail = upystore_detail.UPyStoreDetail()
+        detail._has_foreground = False
+        detail.install_label = None
+        asyncio.get_event_loop().run_until_complete(detail.space_progress(0, 50))
+
+    def test_verified_archive_uses_real_async_framework_extractor(self):
+        import ubinascii
+        import json
+        import upystore_install
+        from mpos.content.streaming_unzip import StreamingUnzip
+
+        if not hasattr(StreamingUnzip, "feed_async"):
+            self.skipTest("Runtime has no asynchronous archive extractor")
+        root = "data/appstore-async-extraction-test"
+        destination = root + "/com.test.probe"
+        archive = root + "/probe.mpk"
+        upystore_install.mkdirs(root)
+        original = AppManager.install_mpk
+
+        def forbid_legacy(*args):
+            raise RuntimeError("Expected the current asynchronous extractor")
+
+        try:
+            with open(archive, "wb") as output:
+                output.write(ubinascii.a2b_base64("UEsDBBQAAAAAAAAAIVwAAAAAAAAAAAAAAAAPAAAAY29tLnRlc3QucHJvYmUvUEsDBBQAAAAAAAAAIVzM5EWE4gAAAOIAAAAcAAAAY29tLnRlc3QucHJvYmUvTUFOSUZFU1QuSlNPTnsiZnVsbG5hbWUiOiAiY29tLnRlc3QucHJvYmUiLCAibmFtZSI6ICJQcm9iZSIsICJwdWJsaXNoZXIiOiAiTWljcm9QeXRob25PUyIsICJ2ZXJzaW9uIjogIjEuMC4wIiwgImFjdGl2aXRpZXMiOiBbeyJlbnRyeXBvaW50IjogIm1haW4ucHkiLCAiY2xhc3NuYW1lIjogIlByb2JlIiwgImludGVudF9maWx0ZXJzIjogW3siYWN0aW9uIjogIm1haW4iLCAiY2F0ZWdvcnkiOiAibGF1bmNoZXIifV19XX1QSwMEFAAAAAAAAAAhXBfnE7oSAAAAEgAAABYAAABjb20udGVzdC5wcm9iZS9tYWluLnB5Y2xhc3MgUHJvYmU6IHBhc3MKUEsBAhQAFAAAAAAAAAAhXAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAIABAAAAAGNvbS50ZXN0LnByb2JlL1BLAQIUABQAAAAAAAAAIVzM5EWE4gAAAOIAAAAcAAAAAAAAAAAAAACAAS0AAABjb20udGVzdC5wcm9iZS9NQU5JRkVTVC5KU09OUEsBAhQAFAAAAAAAAAAhXBfnE7oSAAAAEgAAABYAAAAAAAAAAAAAAIABSQEAAGNvbS50ZXN0LnByb2JlL21haW4ucHlQSwUGAAAAAAMAAwDLAAAAjwEAAAAA"))
+            AppManager.install_mpk = forbid_legacy
+            asyncio.get_event_loop().run_until_complete(upystore_install.extract_package(archive, destination, "com.test.probe"))
+            with open(destination + "/MANIFEST.JSON") as source:
+                self.assertEqual(json.load(source)["fullname"], "com.test.probe")
+            with open(destination + "/main.py") as source:
+                self.assertEqual(source.read(), "class Probe: pass\n")
+            upystore_install.validate_manifest(destination, "com.test.probe", "1.0.0")
+        finally:
+            AppManager.install_mpk = original
+            upystore_install.remove_tree(root)
+
 
 if __name__ == '__main__':
     unittest.main()

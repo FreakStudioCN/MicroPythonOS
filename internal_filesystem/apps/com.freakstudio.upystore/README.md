@@ -6,7 +6,7 @@ installed-app management, version display, uninstall, Update All, settings and
 background update notifications while connecting to `https://upystore.io/`.
 It does not replace `com.micropythonos.appstore` or change its BadgeHub backend.
 
-Application: `com.freakstudio.upystore` version **1.1.0**. This supersedes the
+Application: `com.freakstudio.upystore` version **1.1.1**. This supersedes the
 early simplified 1.0.0 prototype using the same application identity.
 
 ## Installation
@@ -14,15 +14,15 @@ early simplified 1.0.0 prototype using the same application identity.
 Build a deterministic local MPK from the repository root:
 
 ```text
-python scripts/package_upystore.py --output-dir tmp/upystore-release
+python scripts/package_upystore.py --output-dir tmp/upystore-release --revision 2
 ```
 
-Install `com.freakstudio.upystore_r1.mpk` using MicroPythonOS's package installer
+Install `com.freakstudio.upystore_r2.mpk` using MicroPythonOS's package installer
 or copy it to the device and run:
 
 ```python
 from mpos import AppManager
-AppManager.install_mpk('/data/com.freakstudio.upystore_r1.mpk', '/apps/com.freakstudio.upystore')
+AppManager.install_mpk('/data/com.freakstudio.upystore_r2.mpk', '/apps/com.freakstudio.upystore')
 AppManager.refresh_apps()
 ```
 
@@ -90,5 +90,12 @@ installation fixes developed on `feature/appstore-upystore`.
 MicroPythonOS source: https://github.com/MicroPythonOS/MicroPythonOS
 
 The original MIT license and copyright notice are included in `LICENSE`.
-The official upstream PR is on hold; neither this app nor the backend
-integration is represented as approved or merged upstream.
+The shared backend integration was merged upstream in PR #415. Its reviewed
+asynchronous extraction and guarded detail-retry fixes are reused here. This
+standalone application is separately maintained by FreakStudio; preparing a
+BadgeHub package does not mean that it has been published.
+
+On current runtimes, extraction yields through StreamingUnzip.feed_async and
+reports extent storage preparation while the detail activity is foreground.
+Older runtimes keep the framework installer fallback. No OS upgrade is required
+to install the app. See docs/upystore-standalone.md for release preparation.

@@ -8,6 +8,11 @@ import upystore_source
 from upystore_install import install_package, update_available, forget_receipt, exists, clear_app_cache
 from upystore_icons import blurhash_to_image_dsc, generate_raw_app_icon
 
+try:
+    from mpos import extent as extent_files
+except ImportError:
+    extent_files = None
+
 logger = logging.getLogger(__name__)
 
 class UPyStoreDetail(Activity):
@@ -439,7 +444,8 @@ class UPyStoreDetail(Activity):
         if label_text == self.action_label_install:
             if not download_url:
                 if __debug__: logger.debug('no download_url yet, ignoring')
-                TaskManager.create_task(self.fetch_and_set_app_details())
+                if getattr(self, "_details_error", False) and not getattr(self, "_details_loading", False):
+                    TaskManager.create_task(self.fetch_and_set_app_details())
                 return
             if __debug__: logger.debug('starting install task')
             self._action_in_progress = True
@@ -506,12 +512,21 @@ class UPyStoreDetail(Activity):
         scaled_percent += scaled_percent_start
         self.progress_bar.set_value(scaled_percent, True)
 
+    async def space_progress(self, phase, percent):
+        if not self.has_foreground():
+            return
+        if percent <= 0 or (extent_files is not None and phase == extent_files.PHASE_SPACE):
+            self.install_label.set_text("Defragmenting storage...")
+        else:
+            self.install_label.set_text("Defragmenting storage... %d%%" % percent)
+        await TaskManager.sleep(1)
+
     async def download_and_install(self, app_obj, dest_folder):
         app_fullname = app_obj.fullname
         self._show_progress_bar()
         await self._update_progress(5)
         try:
-            receipt = await install_package(app_obj, progress_callback=self.pcb)
+            receipt = await install_package(app_obj, progress_callback=self.pcb, space_callback=self.space_progress)
             if receipt and receipt.get('version'):
                 app_obj._remote_version = receipt['version']
                 app_obj.revision = receipt.get('revision')
