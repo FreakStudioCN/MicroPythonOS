@@ -6,7 +6,7 @@ installed-app management, version display, uninstall, Update All, settings and
 background update notifications while connecting to `https://upystore.io/`.
 It does not replace `com.micropythonos.appstore` or change its BadgeHub backend.
 
-Application: `com.freakstudio.upystore` version **1.1.2**. This supersedes the
+Application: `com.freakstudio.upystore` version **1.1.3**. This supersedes the
 early simplified 1.0.0 prototype using the same application identity.
 
 ## Installation
@@ -108,3 +108,8 @@ entries are pruned against actual installed apps. Same-version revision
 updates require an installed manifest, and Update All rechecks availability
 before each item and after awaiting metadata, so another storefront uninstall
 does not turn a stale receipt into an installation request.
+
+Update-only installs recheck actual installation immediately before promotion,
+so removal during metadata/download/extraction waits cancels the update.
+Partial foreground metadata preserves IDLE, waiting-for-WiFi and error states
+so a subsequent connection can still trigger a complete background check.
