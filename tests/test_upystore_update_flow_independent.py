@@ -301,6 +301,27 @@ class TestUpdates(unittest.TestCase):
             self.manager._network_changed(True)
             self.assertEqual(len(tasks), before + 1)
 
+    def test_resume_keeps_pending_update_banner_when_background_checks_are_disabled(self):
+        import lvgl as lv
+        from upystore_core import UPyStoreUpdateState
+        store, installed = self._real_store()
+        self.replace(self.manager, "_update_notifications_enabled", lambda: False)
+        try:
+            store.apps = installed
+            store._data_loaded = True
+            store.create_apps_list()
+            for state in (UPyStoreUpdateState.IDLE, UPyStoreUpdateState.WAITING_WIFI, UPyStoreUpdateState.ERROR):
+                self.manager.current_state = state
+                store.onPause(store.main_screen)
+                store.onResume(store.main_screen)
+                self.assertFalse(store.update_all_button.has_flag(lv.obj.FLAG.HIDDEN))
+                self.assertEqual(store.update_all_label.get_text(), "Update 2 Apps")
+                self.assertEqual(self.manager.current_state, state)
+        finally:
+            store.onPause(store.main_screen)
+            self._dispose_store(store)
+
+
 
 
 

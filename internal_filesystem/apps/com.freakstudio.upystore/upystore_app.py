@@ -238,8 +238,7 @@ class UPyStore(Activity):
             logger.warning('state change error: %s', e)
 
     def _sync_update_banner(self, state, updatable_apps):
-        from upystore_core import UPyStoreUpdateState
-        if state == UPyStoreUpdateState.UPDATES_AVAILABLE and updatable_apps:
+        if updatable_apps:
             n = len(updatable_apps)
             self.update_all_label.set_text(f"Update {n} App{'s' if n != 1 else ''}")
             self.update_all_button.remove_flag(lv.obj.FLAG.HIDDEN)
