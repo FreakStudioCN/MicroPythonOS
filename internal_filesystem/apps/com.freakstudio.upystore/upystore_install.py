@@ -218,6 +218,8 @@ def forget_receipt(fullname):
 
 
 def update_available(fullname, version, revision=None, source=None):
+    if not AppManager.is_installed_by_name(fullname):
+        return False
     receipt = read_receipt(fullname)
     if receipt and receipt.get('source') != (source or current_source()):
         return False

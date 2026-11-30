@@ -269,7 +269,7 @@ class UPyStore(Activity):
     def _update_all_click(self, event):
         try:
             from upystore_core import UPyStoreUpdateManager
-            updatable = UPyStoreUpdateManager.get_instance().updatable_apps
+            updatable = UPyStoreUpdateManager.get_instance().merge_catalog_updates(())
         except Exception as e:
             logger.warning('update all click error: %s', e)
             return
@@ -289,6 +289,8 @@ class UPyStore(Activity):
                 fullname = app_data.get('fullname')
                 if not fullname:
                     continue
+                if not update_available(fullname, app_data.get("version"), app_data.get("revision"), app_data.get("_store_source")):
+                    continue
                 if not app_data.get('download_url'):
                     if self.has_foreground():
                         self.update_all_label.set_text(f"Checking {app_data.get('name', fullname)}...")
@@ -305,6 +307,8 @@ class UPyStore(Activity):
                 if self.has_foreground():
                     self.update_all_label.set_text(f"Updating {app_data.get('name', fullname)}...")
                 try:
+                    if not update_available(fullname, app_data.get("version"), app_data.get("revision"), app_data.get("_store_source")):
+                        continue
                     await install_package(app_data)
                 except Exception as error:
                     logger.warning('update of %s failed: %s', fullname, error)
@@ -625,6 +629,12 @@ class UPyStore(Activity):
             if __debug__: logger.debug('create_apps_list skipped: not in foreground')
             return
 
+        try:
+            from upystore_core import UPyStoreUpdateManager
+            UPyStoreUpdateManager.get_instance().merge_catalog_updates(self.apps)
+        except Exception as error:
+            logger.warning("update reconciliation failed: %s", error)
+
         self._stop_all_timers()
         self._download_in_progress = False
 
@@ -771,31 +781,12 @@ class UPyStore(Activity):
             _t_updates = time.ticks_ms()
         try:
             from upystore_core import UPyStoreUpdateManager, UPyStoreUpdateState
-            updatable = []
-            for app in self.apps:
-                installed_path = getattr(app, 'installed_path', None)
-                if not installed_path:
-                    continue
-                remote = getattr(app, '_remote_version', None)
-                if not remote:
-                    continue
-                if update_available(app.fullname, remote, getattr(app, 'revision', None), getattr(app, '_store_source', None)):
-                    updatable.append({
-                        'fullname': app.fullname,
-                        'version': remote,
-                        'name': app.name,
-                        'download_url': app.download_url,
-                        '_store_source': getattr(app, '_store_source', upystore_source.current_source()),
-                        '_store_slug': getattr(app, '_store_slug', None),
-                        'revision': getattr(app, 'revision', None),
-                    })
-            UPyStoreUpdateManager.get_instance().updatable_apps = updatable
-            if updatable:
-                UPyStoreUpdateManager.get_instance().current_state = UPyStoreUpdateState.UPDATES_AVAILABLE
-            state = UPyStoreUpdateState.UPDATES_AVAILABLE if updatable else UPyStoreUpdateState.NO_UPDATES
-            self._sync_update_banner(state, updatable)
-        except Exception:
-            pass
+            manager = UPyStoreUpdateManager.get_instance()
+            pending = manager.updatable_apps
+            state = UPyStoreUpdateState.UPDATES_AVAILABLE if pending else manager.current_state
+            self._sync_update_banner(state, pending)
+        except Exception as error:
+            logger.warning("update banner refresh failed: %s", error)
         if __debug__:
             logger.debug('appstore-perf: create_apps_list update-check took=%dms', time.ticks_diff(time.ticks_ms(), _t_updates))
         if __debug__: logger.debug('create_apps_list done')

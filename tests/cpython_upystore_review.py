@@ -37,6 +37,7 @@ class ReviewTests(previous.EnvironmentMixin, unittest.TestCase):
         self.assertFalse(Path('data/appstore').exists())
 
     def test_legacy_receipt_migrates_without_losing_revision(self):
+        self.manifest(Path("apps/com.example.upgrade"))
         directory = Path('data/appstore/receipts')
         directory.mkdir(parents=True)
         value = {'version': '1.0.0', 'revision': 3, 'source': 'upystore'}
