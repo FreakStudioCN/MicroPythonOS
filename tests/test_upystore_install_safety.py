@@ -161,7 +161,7 @@ class TestInstallSafety(unittest.TestCase):
         manager = upystore_core.UPyStoreUpdateManager.get_instance()
         original_check = manager.check_for_updates_now
 
-        async def install(data):
+        async def install(data, **kwargs):
             installed.append(data['fullname'])
 
         upystore_app.install_package = install

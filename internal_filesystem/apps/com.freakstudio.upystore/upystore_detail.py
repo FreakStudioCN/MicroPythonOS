@@ -523,10 +523,11 @@ class UPyStoreDetail(Activity):
 
     async def download_and_install(self, app_obj, dest_folder):
         app_fullname = app_obj.fullname
+        update_only = AppManager.is_installed_by_name(app_fullname)
         self._show_progress_bar()
         await self._update_progress(5)
         try:
-            receipt = await install_package(app_obj, progress_callback=self.pcb, space_callback=self.space_progress)
+            receipt = await install_package(app_obj, progress_callback=self.pcb, space_callback=self.space_progress, update_only=update_only)
             if receipt and receipt.get('version'):
                 app_obj._remote_version = receipt['version']
                 app_obj.revision = receipt.get('revision')

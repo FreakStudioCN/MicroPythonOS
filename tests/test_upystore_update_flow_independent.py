@@ -70,7 +70,7 @@ class TestUpdates(unittest.TestCase):
         store = upystore_app.UPyStore()
         store._has_foreground = False
         events = []
-        async def install(app):
+        async def install(app, **kwargs):
             events.append(app['fullname'])
             await TaskManager.sleep_ms(0)
         self.replace(upystore_app, 'install_package', install)
@@ -242,7 +242,7 @@ class TestUpdates(unittest.TestCase):
         store._has_foreground = False
         events = []
         available = {"com.test.a", "com.test.b"}
-        async def install(row):
+        async def install(row, **kwargs):
             events.append(row["fullname"])
             available.discard("com.test.b")
             await TaskManager.sleep_ms(0)
@@ -262,7 +262,7 @@ class TestUpdates(unittest.TestCase):
         async def details(*args):
             available[0] = False
             return {"download_url": "https://upystore.io/package.mpk"}
-        async def install(row):
+        async def install(row, **kwargs):
             events.append(row["fullname"])
         self.replace(upystore_source, "fetch_details", details)
         self.replace(upystore_app, "install_package", install)
@@ -286,6 +286,21 @@ class TestUpdates(unittest.TestCase):
         finally:
             self.manager.clear_state_callback()
             self._dispose_store(store)
+
+    def test_partial_catalog_keeps_reconnect_eligible_states(self):
+        from upystore_core import UPyStoreUpdateState
+        self.replace(upystore_core, "update_available", lambda *args: False)
+        tasks = []
+        self.replace(TaskManager, "create_task", tasks.append)
+        for state in (UPyStoreUpdateState.IDLE, UPyStoreUpdateState.WAITING_WIFI, UPyStoreUpdateState.ERROR):
+            self.manager.current_state = state
+            self.manager.updatable_apps = []
+            self.manager.merge_catalog_updates([])
+            self.assertEqual(self.manager.current_state, state)
+            before = len(tasks)
+            self.manager._network_changed(True)
+            self.assertEqual(len(tasks), before + 1)
+
 
 
 

@@ -341,7 +341,7 @@ class UPyStoreUpdateManager:
             else:
                 pending.pop(fullname, None)
         self.updatable_apps = [pending[name] for name in sorted(pending)]
-        if not self._check_in_progress:
+        if not self._check_in_progress and self.current_state in (UPyStoreUpdateState.UPDATES_AVAILABLE, UPyStoreUpdateState.NO_UPDATES):
             self.current_state = UPyStoreUpdateState.UPDATES_AVAILABLE if pending else UPyStoreUpdateState.NO_UPDATES
         if not pending:
             self._clear_notification()

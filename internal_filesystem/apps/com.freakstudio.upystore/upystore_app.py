@@ -309,7 +309,7 @@ class UPyStore(Activity):
                 try:
                     if not update_available(fullname, app_data.get("version"), app_data.get("revision"), app_data.get("_store_source")):
                         continue
-                    await install_package(app_data)
+                    await install_package(app_data, update_only=True)
                 except Exception as error:
                     logger.warning('update of %s failed: %s', fullname, error)
                     if self.has_foreground():
