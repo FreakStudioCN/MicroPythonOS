@@ -274,6 +274,20 @@ class TestUpdates(unittest.TestCase):
         asyncio.get_event_loop().run_until_complete(store._run_update_all([row]))
         self.assertEqual(events, [])
 
+    def test_foreground_reconciliation_does_not_reenter_render_callback(self):
+        store, installed = self._real_store()
+        callbacks = []
+        self.manager.set_state_callback(callbacks.append)
+        try:
+            store.apps = installed
+            store.create_apps_list()
+            self.assertEqual(callbacks, [])
+            self.assertEqual(self.manager.current_state, "updates_available")
+        finally:
+            self.manager.clear_state_callback()
+            self._dispose_store(store)
+
+
 
 
 if __name__ == '__main__':
