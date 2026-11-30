@@ -79,9 +79,6 @@ Frameworks:
 - MposKeyboard: the selected key is highlighted for keypad users — `FOCUS_KEY` is set once the user navigates with direction keys, and on a touch-opened keyboard that is then driven with buttons, so touch-only use keeps a clean keyboard (#274).
 - AudioManager: a passive piezo buzzer is now a playback output. A native `buzzer` module drives an LEDC channel at 78 kHz from an 8 KB int16 ring refilled by a timer ISR, so WAV and MP3 play on the badge's buzzer; because the disc only responds near ~4 kHz, an optional per-output piezo exciter (`buzzer_gain`) overdrives harmonic-poor material. Apps that pace their own PCM can open the same streaming sink the video player uses, the audio settings expose the tuning knobs, and the interrupt/pin/duty bugs that made the first bring-up silent are fixed.
 
-Apps:
-- uPyStore: add an independently installable client derived from the official AppStore, retaining its browsing and update-management UI while isolating the uPyStore backend, modules, preferences and notifications. Verify MPK integrity and launcher metadata before staged installation, invalidate old helper modules, and preserve notification routing to Updates.
-
 Testing:
 - media player: playback, pause/resume, seek, loop, playlist advance, sidecar and embedded audio, AVI demuxing, and readable errors for an unsupported container, codec or soundtrack.
 - ESP32 on-device suite: host-only tests skip on `esp32`, and a reset without the relay drains the boot log instead of blocking in `print()`.
