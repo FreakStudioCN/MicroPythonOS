@@ -314,6 +314,39 @@ class UPyStoreUpdateManager:
         if self._connectivity_manager:
             self._connectivity_manager.unregister_callback(self._network_changed)
 
+    def merge_catalog_updates(self, apps):
+        pending = {}
+        for row in self.updatable_apps:
+            fullname = row.get("fullname")
+            version = row.get("version")
+            if fullname and version and update_available(fullname, version, row.get("revision"), row.get("_store_source")):
+                pending[fullname] = row
+        for app in apps:
+            remote = getattr(app, "_remote_version", None)
+            if not getattr(app, "installed_path", None) or not remote:
+                continue
+            fullname = app.fullname
+            revision = getattr(app, "revision", None)
+            source = getattr(app, "_store_source", upystore_source.current_source())
+            if update_available(fullname, remote, revision, source):
+                pending[fullname] = {
+                    "fullname": fullname,
+                    "version": remote,
+                    "name": app.name,
+                    "download_url": app.download_url,
+                    "_store_source": source,
+                    "_store_slug": getattr(app, "_store_slug", None),
+                    "revision": revision,
+                }
+            else:
+                pending.pop(fullname, None)
+        self.updatable_apps = [pending[name] for name in sorted(pending)]
+        if not self._check_in_progress and self.current_state in (UPyStoreUpdateState.UPDATES_AVAILABLE, UPyStoreUpdateState.NO_UPDATES):
+            self.current_state = UPyStoreUpdateState.UPDATES_AVAILABLE if pending else UPyStoreUpdateState.NO_UPDATES
+        if not pending:
+            self._clear_notification()
+        return list(self.updatable_apps)
+
     def check_for_updates_now(self, index_url=None):
         'Kick off a one-off update check if none is already in progress.'
         if self._check_in_progress:

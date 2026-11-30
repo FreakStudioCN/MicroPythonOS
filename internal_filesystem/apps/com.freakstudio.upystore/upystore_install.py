@@ -218,6 +218,8 @@ def forget_receipt(fullname):
 
 
 def update_available(fullname, version, revision=None, source=None):
+    if not AppManager.is_installed_by_name(fullname):
+        return False
     receipt = read_receipt(fullname)
     if receipt and receipt.get('source') != (source or current_source()):
         return False
@@ -271,19 +273,21 @@ async def extract_package(archive, destination, fullname, space_callback=None):
         source.close()
 
 
-async def install_package(app, progress_callback=None, space_callback=None):
+async def install_package(app, progress_callback=None, space_callback=None, update_only=False):
     global _INSTALLING
     if _INSTALLING:
         raise RuntimeError('Another package install is running')
     _INSTALLING = True
     try:
-        return await _install_package(app, progress_callback, space_callback)
+        return await _install_package(app, progress_callback, space_callback, update_only)
     finally:
         _INSTALLING = False
 
 
-async def _install_package(app, progress_callback, space_callback):
+async def _install_package(app, progress_callback, space_callback, update_only):
     fullname = identity(app.get('fullname') if isinstance(app, dict) else app.fullname)
+    if update_only and not AppManager.is_installed_by_name(fullname):
+        raise RuntimeError("Update cancelled: app is no longer installed")
     source = (
         app.get('_store_source', current_source())
         if isinstance(app, dict)
@@ -355,6 +359,8 @@ async def _install_package(app, progress_callback, space_callback):
         check_archive(archive, fullname, stats[0] * stats[4])
         await extract_package(archive, stage, fullname, space_callback)
         validate_manifest(stage, fullname, version)
+        if update_only and not AppManager.is_installed_by_name(fullname):
+            raise RuntimeError("Update cancelled: app is no longer installed")
         had_old = promote(stage, destination, backup)
         promoted = True
         receipt = {

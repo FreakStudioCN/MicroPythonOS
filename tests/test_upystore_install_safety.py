@@ -152,6 +152,8 @@ class TestInstallSafety(unittest.TestCase):
         store._data_loaded = True
         store.apps = []
         installed = []
+        original_update = upystore_app.update_available
+        upystore_app.update_available = lambda *args: True
         original = upystore_app.install_package
         original_refresh = AppManager.refresh_apps
         import upystore_core
@@ -159,7 +161,7 @@ class TestInstallSafety(unittest.TestCase):
         manager = upystore_core.UPyStoreUpdateManager.get_instance()
         original_check = manager.check_for_updates_now
 
-        async def install(data):
+        async def install(data, **kwargs):
             installed.append(data['fullname'])
 
         upystore_app.install_package = install
@@ -178,6 +180,7 @@ class TestInstallSafety(unittest.TestCase):
             self.assertFalse(store._data_loaded)
             self.assertFalse(store._batch_updating)
         finally:
+            upystore_app.update_available = original_update
             upystore_app.install_package = original
             AppManager.refresh_apps = original_refresh
             manager.check_for_updates_now = original_check

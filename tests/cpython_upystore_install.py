@@ -65,6 +65,7 @@ class EnvironmentMixin:
             refresh_apps=lambda: None,
             compare_versions=lambda a, b: tuple(map(int, a.split('.'))) > tuple(map(int, b.split('.'))),
             get=lambda name: None,
+            is_installed_by_name=lambda name: Path("apps", name, "MANIFEST.JSON").is_file(),
         )
 
         async def sleep_ms(ms):
@@ -447,6 +448,7 @@ class InstallationTests(EnvironmentMixin, unittest.TestCase):
         self.assertEqual(self.install.read_receipt(app.fullname)['version'], '1.1.0')
 
     def test_same_version_new_revision_update(self):
+        self.manifest(Path("apps/com.example.upgrade"))
         self.manager.is_update_available = lambda *args: False
         self.install.write_receipt('com.example.upgrade', {'version': '1.0.0', 'revision': 1, 'source': 'upystore'})
         self.assertTrue(self.install.update_available('com.example.upgrade', '1.0.0', 2, 'upystore'))
@@ -454,6 +456,8 @@ class InstallationTests(EnvironmentMixin, unittest.TestCase):
         self.assertFalse(self.install.update_available('com.example.upgrade', '1.0.0', 2, 'badgehub'))
 
     def test_no_cross_source_background_update(self):
+        self.manifest(Path("apps/com.example.upgrade"))
+        self.assertTrue(self.manager.is_installed_by_name("com.example.upgrade"))
         self.manager.is_update_available = lambda *args: True
         self.install.write_receipt('com.example.upgrade', {'version': '1.0.0', 'revision': 1, 'source': 'badgehub'})
         self.assertFalse(self.install.update_available('com.example.upgrade', '2.0.0', 2, 'upystore'))

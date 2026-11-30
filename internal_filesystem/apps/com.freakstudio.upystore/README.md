@@ -6,7 +6,7 @@ installed-app management, version display, uninstall, Update All, settings and
 background update notifications while connecting to `https://upystore.io/`.
 It does not replace `com.micropythonos.appstore` or change its BadgeHub backend.
 
-Application: `com.freakstudio.upystore` version **1.1.1**. This supersedes the
+Application: `com.freakstudio.upystore` version **1.1.4**. This supersedes the
 early simplified 1.0.0 prototype using the same application identity.
 
 ## Installation
@@ -14,15 +14,15 @@ early simplified 1.0.0 prototype using the same application identity.
 Build a deterministic local MPK from the repository root:
 
 ```text
-python scripts/package_upystore.py --output-dir tmp/upystore-release --revision 2
+python scripts/package_upystore.py --output-dir tmp/upystore-release --revision 3
 ```
 
-Install `com.freakstudio.upystore_r2.mpk` using MicroPythonOS's package installer
+Install `com.freakstudio.upystore_r3.mpk` using MicroPythonOS's package installer
 or copy it to the device and run:
 
 ```python
 from mpos import AppManager
-AppManager.install_mpk('/data/com.freakstudio.upystore_r2.mpk', '/apps/com.freakstudio.upystore')
+AppManager.install_mpk('/data/com.freakstudio.upystore_r3.mpk', '/apps/com.freakstudio.upystore')
 AppManager.refresh_apps()
 ```
 
@@ -99,3 +99,20 @@ On current runtimes, extraction yields through StreamingUnzip.feed_async and
 reports extent storage preparation while the detail activity is foreground.
 Older runtimes keep the framework installer fallback. No OS upgrade is required
 to install the app. See docs/upystore-standalone.md for release preparation.
+
+## Update-list repair
+
+Partial search results and the initial installed-only render merge into the
+app-owned pending-update registry without replacing unseen updates. Cached
+entries are pruned against actual installed apps. Same-version revision
+updates require an installed manifest, and Update All rechecks availability
+before each item and after awaiting metadata, so another storefront uninstall
+does not turn a stale receipt into an installation request.
+
+Update-only installs recheck actual installation immediately before promotion,
+so removal during metadata/download/extraction waits cancels the update.
+Partial foreground metadata preserves IDLE, waiting-for-WiFi and error states
+so a subsequent connection can still trigger a complete background check.
+
+The update banner follows pending updates even when background checks are
+disabled or waiting for WiFi; returning from details keeps Update All visible.
