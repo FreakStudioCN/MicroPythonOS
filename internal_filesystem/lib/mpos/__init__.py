@@ -57,6 +57,8 @@ from .ui.testing import (
 # UI utility functions
 from .ui.display_metrics import DisplayMetrics
 from .ui.input_manager import InputManager
+from .ui.multitouch import MultiTouchGesture
+from .ui.native_input import TouchMonitor
 from .ui.appearance_manager import AppearanceManager
 from .ui.event import get_event_name, print_event
 from .ui.view import setContentView, back_screen
@@ -75,6 +77,7 @@ from .ui import focus_direction
 
 # Utility modules
 from . import ui
+from . import platform
 from . import shared_preferences
 from . import net
 from . import content
@@ -104,6 +107,8 @@ __all__ = (
     # UI utility - DisplayMetrics, InputManager and AppearanceManager
     "DisplayMetrics",
     "InputManager",
+    "MultiTouchGesture",
+    "TouchMonitor",
     "AppearanceManager",
     "SensorManager",
     "USBManager",
@@ -130,7 +135,7 @@ __all__ = (
     "get_all_children", "simulate_long_press", "wait_for_text", "wait_for_widget",
     "retry_action_until", "wait_for_focus",
     # Submodules
-    "ui", "shared_preferences", "net", "content", "time", "sensor_manager",
+    "ui", "platform", "shared_preferences", "net", "content", "time", "sensor_manager",
     "camera_manager", "audio",
     # Timezone utilities
     "TimeZone"

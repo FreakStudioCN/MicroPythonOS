@@ -1,23 +1,104 @@
 Future release (next version)
 =====
 
+Frameworks:
+- `cryptography.hazmat.primitives.ciphers`: AES encryption no longer prints the plaintext to the console (NIP-04 direct messages and Nostr Wallet Connect requests were written there in hex)
+- `DownloadManager`: a response body that ends before its Content-Length/Content-Range total is a dropped connection, not a finished download - it now reconnects with a Range request instead of returning success, so a truncated OS update (or app) is re-fetched rather than silently installed
+- `ConnectivityManager.is_wifi_connected()`: reports the driver's live link state (it was never updated after init), and `request_reconnect()` rejoins a saved network on demand
+- micropython-nostr: NIP-44 is about 100 times faster on MicroPython, with a Viper ChaCha20 core (an 11 KB payload takes 32 ms on an ESP32-S3 instead of 3.6 s)
+- `mpos_core.start_task()`: a core can run on a FreeRTOS task of its own (ABI 9), with C-only services for input, its asset and its log, and a two-buffer frame hand-off to the activity.
+- `mpos_core.start_task(progress=...)`: a worker core reports a start-up phase and how far it has got (ABI 11, copy-only from the core's task), and the host's task forwards it to a callback while it waits - so a fifteen-second texture preload can show a percentage A Duke-sized engine then needs 48 KiB on that task instead of 48 KiB on the MicroPython task, which is back to 24 KiB
+- `NativeDisplay`: `add_buffer()` / `select_buffer()` show whichever of a device's buffers is finished
+- `mpos.ui.native_input.KeyHolds.tap_held()`: a key that an engine samples once a tic stays down for one tic; `tap()` only suits engines that act on the key event itself
+- native modules on x64: the loader maps the module's BSS/rodata below 4 GB (falling back to the heap), so an engine that keeps addresses in 32-bit words (Duke3D's Build renderer) works as a desktop module
+- InputActivity: a text setting's optional `scan_check(text)` runs after a QR code is scanned into the field and shows a warning below it when the data doesn't have the expected format, so a scan of the wrong QR code gets noticed before Save
+- Duke3D: the death view keeps the renderer's write pointer on the screen, so the picture no longer freezes at the moment of death and the menu over it renders again; a level's sky is painted flat instead of as stripes when one of its textures cannot be decoded, and palette PNG overrides decode with a quarter of the memory (a level loads noticeably faster); a savegame reports its progress on screen, and the launch message says what it is waiting for
+- `mpos.ui.native_activity.surface_for_display()`: one surface rule for native games - the engine's own landscape frame whenever the display holds it, a quarter turn only for a display narrower than the frame, and the middle of the frame otherwise. Both Doom and Duke ask it, and both engines present all three shapes as a core and as a desktop module, so a desktop window can be laid out like a badge (a 320x480 window came out rotated 90 degrees on one engine and upright on the other)
+- `NativeActivity.show_progress()`: paints a launch step (with a percentage when it has a size) so the blocking start-up no longer looks frozen until the engine's first frame
+- `mpos.ui.native_assets`: `asset_buffer()`, `free_asset_buffer()`, `prefs_directory()`, `absolute()` and `make_dirs()` - the host side (game data outside the GC heap, the app's own prefs directory) both native games had their own copy of
+- a key released after the screen changed is swallowed instead of clicking the new screen's focused widget: a game quitting from its own menu used to start whichever app the launcher had focused
+- desktop keyboard: presses and releases are queued and the navigation hook fires on the press edge, so one arrow press moves the focus once (it could move none, or two rows, depending on timing), a key pressed while another is held still gets its own press, and Home opens the drawer like the badge's MENU button
+
+Testing:
+- test runner: desktop tests run headless by default (SDL's dummy video driver), so the test binaries no longer take the keyboard focus; `--show-window` or `MPOS_TEST_SHOW_WINDOW=1` brings the window back. `tests/cpython_mpos_controller.py` and `tests/cpython_aiorepl_probe.py` start their desktop binary the same way
+
+Builtin Apps:
+- OSUpdate: a Retry button is available while waiting for WiFi, when a download pauses and after any failure (it resumes a partial download from where it stopped and asks WiFi to rejoin), a download shows as in progress instead of leaving the "update available" text up, and a failed check while the WiFi link is up is reported as a server problem instead of "waiting for WiFi"
+- AppStore: add selectable uPyStore support with verified staged installs and launcher/cache checks; keep BadgeHub as the default.
+- Nostr Chat 1.1.2: NostrManager speaks NIP-44 to Nostr Wallet Connect wallets whose info event (kind 13194) lists nip44_v2, listens for kind 23197 notifications instead of 23196, and falls back to NIP-04 when the wallet answers UNSUPPORTED_ENCRYPTION or never answers a NIP-44 request; wallets without the tag (LNbits) stay on NIP-04. The first poll of a connection waits up to 3 s for the info event, so it is sent once, and NWC replies from anyone but the wallet are ignored
+
+0.23.0
+======
+
+Frameworks:
+- AppManager: a `native` map in `MANIFEST.JSON` selects the files per platform; a `.xip` core installs straight into a littlefs2e extent
+- AudioManager: `get()` rebuilds a singleton whose initialisation never finished
+- littlefs2e: a LittleFS2 fork with contiguous extent files that map from flash (XIP); `mpos.extent` creates and verifies them, and `lfs2e.defrag` moves files and directory metadata in one C pass. Stock littlefs sees extents as free blocks, so stock tools must be read-only
+- littlefs2e: caches a whole block instead of a quarter, twice as fast for metadata scans (48-block window: 18 s to 11 s), at 6 KiB more RAM at mount and ~3 KiB per open file
+- littlefs2e: a committed or aborted extent drops the allocator's lookahead, so the next file no longer overwrites its blocks
+- `mpos.extent.Writer`: streams data into a reserved extent (reserve, write, commit)
+- `mpos.zipasset`: reads one `.zip` entry into a buffer, with progress and a CRC check
+- `mpos_core.start()`: optional expected CRC32, and a partition-table reload when the lookup comes back empty on a cold boot
+- `mpos_core.buffer()` / `buffer_free()`: C-heap memory as a `bytearray` outside the GC, so a large asset no longer pins a GC area
+- `NativeActivity`: black, non-scrollable screen; `screen_transition_ms = 0` skips the slide-in; `set_message()` replaces the message text in place; the audio sink closes before the engine stops
+- `NativeActivity.touch_fingers` / `key_state`: two thumbs through `mpos.TouchMonitor` and `ThumbZones`, and held keys from `InputManager.held_keys()` instead of key repeats
+- `NativeDisplay`: presents only the changed bands of an RGB565 surface at panel speed; `flush()` defers to LVGL's refresh timer when the stack is nearly full
+- `mpos.ui.multitouch`: GT911 and FT6x36 read every point and keep its slot id; `MultiTouchGesture` adds pinch, rotation and pan
+- `mpos.ui.native_input`: thumb-stick deadzone is 10 px (was 8)
+- `Activity.system_gestures_enabled`: opt out of the edge swipes, with `NativeActivity.game_to_panel()` to map back from the rotated picture
+
+Builtin Apps:
+- AppStore: shows 'Defragmenting storage... 60%' while an extent is being made room for, and yields to the UI between defrag steps
+- OSUpdate: an update check tries the remaining mirror when the first one is unreachable
+
+Testing:
+- connectivity: mocks are installed per test instead of at module import, so they no longer leak into later tests in a one-interpreter device run
+- test runner: stages `lib/unittest` first on a device run (frozen -O3 strips `assert`) and installs its asyncio wrappers once instead of per test
+- screen camera: `cell_ncc_min` skips single-colour cells, so a mostly blank screen no longer fails webcam verification
+- native rendering: `NativeDisplay` band geometry, invalidation and flush contract, and Breakout's dirty-band loop with per-band row offsets
+
+0.22.0
+======
+
 Boards:
 - Add D-Shell ESP32-S3 N16R8 support: ST7789V display, GT911 touch, keys, WS2812 LEDs, QMI8658 IMU, MAX98357A audio and buzzer, with automatic board detection.
 
 Frameworks:
+- AudioManager: WAV and MP3 streams support pause/resume and seeking — sample-accurate for WAV (ADPCM rounds to a block), frame-accurate for MP3 including VBR — and the native mixer keeps its progress across a seek.
+- Chooser: picking a handler closes the chooser before launching the target, so the target is not popped by the chooser's own `finish()`.
 - aiorepl: the console no longer freezes every asyncio task when a host program opens the USB-CDC port and writes bytes that are not a REPL session (device-detection probes send CBOR such as `0xA6` + `get_version_info` and then hold the port, previously stalling the loop for ~28 s per probe). Such bytes are discarded instead of echoing and blocking a text-mode read (#297).
+- FileExplorerActivity: in pick mode, tapping a folder now enters it instead of selecting it, so a picker can reach nested folders; long-pressing an entry selects it (a folder as a whole), and the release that follows a long press no longer navigates. Confirming without a selection still returns the current folder.
+- fonts: the two most used Montserrat faces (12px, the theme default, and 16px) are no longer RLE-compressed. Compression costs a per-glyph decode on every draw: measured on the badge, 0.062 -> 0.037ms per glyph at 12px and 0.056 -> 0.034ms at 16px, so a full text screen (about 800 glyphs) redraws 20ms faster. Firmware grows by 6.7KB; the other sizes stay compressed.
+- adpcm_ima: also keeps a plain-Python reference decoder and picks it when the `@micropython.viper` decorator is not in effect (CI comments those decorators out), so the module no longer raises `NameError: ptr8` there.
+- adpcm_ima: IMA ADPCM WAV decoding is about 17x faster on the badge (33.6 -> 1.9 us per sample, i.e. 42 ms of CPU per second of audio instead of 741 ms): the per-sample `@native` helpers are replaced by one viper loop over byte-table copies of the step and index tables, so a 4-bit sidecar costs 2.3 ms of each 320x240 video frame instead of 49. Output is bit-identical to the reference vectors and a truncated block still raises `IndexError`.
 - AudioManager: MP3 playback through the native `mp3dec` module (minimp3) — MPEG-1/2/2.5 Layer III, CBR and VBR, mono/stereo, 8-48 kHz. Decoding releases the GIL so the UI keeps rendering, the file's own sample rate is used (no resampling), and volume is applied as a fixed-point right shift. ID3v2/ID3v1 tags are skipped. `get_info()` reads rate, channels and duration in pure Python, and the music player lists `.mp3` files when the firmware has `mp3dec`. On desktop, MP3 is played by `ffplay`/`mpg123`/`afplay`, or decoded to a temporary WAV when only `aplay`/`paplay` exists.
-
-Builtin Apps:
-- Music Player: `.mp3` files are only offered in the file picker and only accepted when the firmware provides the `mp3dec` module, so updating the app on an older build does not offer files it cannot play; opening one anyway shows a clear message instead of an audio-device error.
+- st7789: the panel init sequence is selectable with `DisplayDriver.init(type=N)`. The default matches upstream again; the Waveshare-tuned sequence that every ST7789 board used implicitly moved to `PROFILE_LEGACY` with identical commands (no behavior change), and `PROFILE_ST7789V` adds the `0xB4` inversion command used by ST7789V panels.
+- DisplayMetrics: `density_bucket()` and `density_factor()` let an app pick a bitmap variant for its screen (mdpi/hdpi, chosen by the shorter screen dimension, so portrait and landscape variants of the same panel resolve identically). The table is data-driven, mdpi art stays the universal fallback, and launcher icons and resource resolution are unchanged (#289).
+- AppManager: every flat app gets its own same-named helper modules. Before importing an app, cached `sys.modules` entries for the bare names it provides are dropped when they came from another directory, and install/update/uninstall drop the modules loaded from that app's directory, so two apps with their own `lora.py` no longer share the first one and an updated app stops running the previous version's helper code (#262).
+- AppStore: the list re-syncs installed state from the refreshed app cache when it resumes, so an app uninstalled from its detail page leaves the Installed category and a newly installed one appears (#255); and the install button regains focus when the detail fetch rebuilds the button row, so keypad users can still press A to install (#256).
+- MposKeyboard: the selected key is highlighted for keypad users — `FOCUS_KEY` is set once the user navigates with direction keys, and on a touch-opened keyboard that is then driven with buttons, so touch-only use keeps a clean keyboard (#274).
+- AudioManager: a passive piezo buzzer is now a playback output. A native `buzzer` module drives an LEDC channel at 78 kHz from an 8 KB int16 ring refilled by a timer ISR, so WAV and MP3 play on the badge's buzzer; because the disc only responds near ~4 kHz, an optional per-output piezo exciter (`buzzer_gain`) overdrives harmonic-poor material. Apps that pace their own PCM can open the same streaming sink the video player uses, the audio settings expose the tuning knobs, and the interrupt/pin/duty bugs that made the first bring-up silent are fixed.
 
 Apps:
 - uPyStore: add an independently installable client derived from the official AppStore, retaining its browsing and update-management UI while isolating the uPyStore backend, modules, preferences and notifications. Verify MPK integrity and launcher metadata before staged installation, invalidate old helper modules, and preserve notification routing to Updates.
 
 Testing:
+- media player: playback, pause/resume, seek, loop, playlist advance, sidecar and embedded audio, AVI demuxing, and readable errors for an unsupported container, codec or soundtrack.
+- ESP32 on-device suite: host-only tests skip on `esp32`, and a reset without the relay drains the boot log instead of blocking in `print()`.
+- preload: `tests/cpython_preload_fs.py` covers the shared app list parser, BadgeHub `.mpk` extraction (including path traversal), staging, and a littlefs round-trip.
+- video: tap-to-pause and resume, the control bar showing while paused and hiding after its timeout, the play/pause icon, deferred close, loop and seek (a loop restarts the clip, a seek extra starts mid-clip and presents roughly half the frames), engine and pacer tests, AVI demuxing (chunk order, drop seeks, PCM/IMA extraction, 8-bit widening, and the readable errors for a non-AVI file, a non-MJPEG codec and an unsupported soundtrack), WAV sidecar parsing and decoding (8/16/24/32-bit PCM, IMA ADPCM, rejected MS ADPCM/MP3), ring-buffer regressions for a queue drained to its very end and for a refill that no longer fits, intent handling, desktop playback with a streamed sidecar and with the audio inside an AVI, and the viper IMA decoder checked against the ffmpeg reference sidecars.
+- acoustic checks: one microphone is enough for both the buzzer and the DAC/speaker — `mpos_buzzer_acoustic.py` and `mpos_dac_acoustic.py` default to a USB microphone (the webcam one sees the desk) instead of the on-board line input, and `--channels` follows the device because USB microphones refuse mono. Measured on zbox1: the C925e at 15 cm passes both the buzzer note sequence and the DAC tones (worst frequency error 0.01%, no cable to the badge).
+- mpos_controller: `write_file` gets a payload-scaled timeout, so pushing a multi-MB test asset no longer dies at the old 60 s cap.
 - mp3: frame-accurate streaming decoder tests over five generated fixtures (MPEG-1/2/2.5, CBR/VBR, mono/stereo, 8/22.05/44.1/48 kHz) that must give identical frame and sample totals for any feed chunk size, a CPython header/Xing/ID3 parser test checked against ffprobe, AudioManager `.mp3` routing tests, and `--file` support in the DAC acoustic check.
 - buzzer: acoustic verification from a host USB microphone — the badge plays a known note sequence and `scripts/mpos_buzzer_acoustic.py` segments the recording and folds each strongest spectral peak to the expected harmonic, so low notes work despite the piezo resonance; manual entry point `tests/manual_test_buzzer.py`, synthetic tests `tests/cpython_buzzer_acoustic.py`, and `MPOSController.buzzer_acoustic_measure/verify()`.
 - dac: acoustic verification of the headphone/DAC jack through a host capture input — `scripts/mpos_dac_acoustic.py` renders a tone WAV on the badge, plays it through an i2s output and checks the recording (optionally `--file` to score an existing audio file); manual entry point `tests/manual_test_dac.py`, synthetic tests `tests/cpython_dac_acoustic.py`, and `MPOSController.dac_acoustic_measure/verify()`.
+
+Build:
+- Full flash images ship a filesystem: `scripts/preload_fs.py` stages the sample media and a shared set of apps, precompiles them and packs them into a littlefs image merged into the vfs partition. The same staging feeds the web bundle. `--no-preload-fs` (`MPOS_PRELOAD_FS=0`) builds a firmware-only image; the 4 MB targets skip it.
+- Partition tables: full images use the compact badge preamble and a 7 MB filesystem at `0x900000` on the 16 MB layout; `.ota` images stay partition-offset independent, so in-place updates keep working.
+- The preloaded filesystem is packed by the `third_party/mklittlefs` submodule instead of littlefs-python, so the build needs no Python package for it. Native cores (`*.xip`) are written as littlefs2e extents: one contiguous, 64 KiB aligned run, so a preinstalled engine starts without a first-launch defragmentation and conversion.
+- ESP32-P4: images stay compatible with rev <3.0 chips — the esp32p4 build sets `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y` (a no-op on ESP-IDF 5.5.1; from 5.5.3 its default would build a v3-only image and a v1.x board would refuse the OTA update), and lvgl_micropython lets ESP-IDF pick the MIPI-DSI PHY PLL reference clock, which a rev 3.x LL build no longer accepts and would abort on (#376).
+- App releases: `bundle_apps.sh --app <fullname>` packages only the named apps and merges just their entries into the existing index, preserving index-only fixes and every other entry; `make check-app-versions` and a CI job for PRs touching `internal_filesystem/apps/` report apps with commits after their last `MANIFEST.JSON` version bump (and uncommitted edits), so a source change can no longer miss users silently (#388).
 
 0.21.2
 ======
@@ -43,7 +124,7 @@ Frameworks:
 ======
 
 Board Support:
-- Fri3d 2026: B/Y buttons are also delivered to apps as ord("B")/ord("Y") KEY events, while still doing NEXT/PREV focus navigation (like the fri3d 2024 badge and desktop SDL).
+- Fri3d 2026: B/Y buttons are also delivered to apps as ord('B')/ord('Y') KEY events, while still doing NEXT/PREV focus navigation (like the fri3d 2024 badge and desktop SDL).
 
 Frameworks:
 - localPTZtime: time zones with half-hour offsets east of UTC (India, Sri Lanka, Iran, Afghanistan, Nepal, central Australia) were an hour or more behind; explicit DST offsets are now read as POSIX defines them, so Dublin is no longer an hour ahead in winter.
@@ -68,7 +149,7 @@ OS:
 - Displays (ESP32): flush-ready is signalled from C in the DMA-done ISR (lcd_bus.FlushReadyCallback), with safer stack handling for Python callbacks that still run there.
 - ESP32: skip LVGL passes when less than 9 KB of stack is left, fixing hard resets when an app starts from the REPL, mpremote or boot (render_guard).
 - binascii/base64: stop shadowing the C base64 functions with the O(n^2) Python copies (3000-byte round-trip 13.6 ms -> 0.026 ms on desktop); binascii.Error/ValueError and non-ASCII input now match CPython, and urlsafe_b64decode() is implemented.
-- Build: web builds leave desktop-run files out, run_web.sh passes "web" explicitly, deploy_web_pages.sh builds through build_mpos.sh, apply_patch no longer prompts, and the tinyusb ISR patch is applied after the component fetch.
+- Build: web builds leave desktop-run files out, run_web.sh passes 'web' explicitly, deploy_web_pages.sh builds through build_mpos.sh, apply_patch no longer prompts, and the tinyusb ISR patch is applied after the component fetch.
 
 0.20.0
 ======

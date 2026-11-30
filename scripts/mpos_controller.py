@@ -75,6 +75,76 @@ def _mpremote_cmd(port=None, *rest):
     return cmd + list(rest)
 
 
+def _decode_script(b64_path, path, gz_path, packed):
+    """A device-side decoder for a pushed file.
+
+    It reads the base64 text, optionally inflates it, writes the target, and
+    prints a WROTE line with the size and CRC that the host checks. Running it
+    through `mpremote run` avoids pasting the decode loop into the REPL, where
+    the OS's aiorepl was dropping bytes out of longer blocks.
+    """
+    lines = [
+        "import os, ubinascii, binascii",
+        "_raw = open(%r, 'rb')" % (b64_path,),
+    ]
+    if packed:
+        lines += [
+            "import deflate",
+            "_gz = open(%r, 'wb')" % (gz_path,),
+            "while True:",
+            "    _c = _raw.read(4096)",
+            "    if not _c:",
+            "        break",
+            "    _gz.write(ubinascii.a2b_base64(_c))",
+            "_raw.close()",
+            "_gz.close()",
+            "_src = open(%r, 'rb')" % (gz_path,),
+            "_stream = deflate.DeflateIO(_src, deflate.GZIP)",
+            "try:",
+            "    os.remove(%r)" % (path,),
+            "except OSError:",
+            "    pass",
+            "_out = open(%r, 'wb')" % (path,),
+            "while True:",
+            "    _c = _stream.read(8192)",
+            "    if not _c:",
+            "        break",
+            "    _out.write(_c)",
+            "_stream.close()",
+            "_src.close()",
+            "_out.close()",
+            "try:",
+            "    os.remove(%r)" % (gz_path,),
+            "except OSError:",
+            "    pass",
+        ]
+    else:
+        lines += [
+            "try:",
+            "    os.remove(%r)" % (path,),
+            "except OSError:",
+            "    pass",
+            "_out = open(%r, 'wb')" % (path,),
+            "while True:",
+            "    _c = _raw.read(4096)",
+            "    if not _c:",
+            "        break",
+            "    _out.write(ubinascii.a2b_base64(_c))",
+            "_raw.close()",
+            "_out.close()",
+        ]
+    lines += [
+        "try:",
+        "    os.remove(%r)" % (b64_path,),
+        "except OSError:",
+        "    pass",
+        "_d = open(%r, 'rb').read()" % (path,),
+        "print('WROTE', len(_d), '%08x' % (binascii.crc32(_d) & 0xffffffff))",
+        "del _d",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def _count_usb_serial_devices():
     """
     Count the attached USB serial devices, or give None if the count is unknown.
@@ -234,26 +304,34 @@ def _build_import_runner_code(tests_dir=None, coverage=False, coverage_paths=Non
         "    _mpos_a.core._io_queue = _mpos_saved_io_queue\n"
         "    _mpos_a.core.cur_task = _mpos_saved_cur_task\n"
         "\n"
-        "_mpos_orig_run = _mpos_a.run\n"
-        "def _mpos_safe_run(coro):\n"
-        "    try:\n"
-        "        return _mpos_orig_run(coro)\n"
-        "    finally:\n"
-        "        _mpos_a.core.cur_task = _mpos_saved_cur_task\n"
-        "_mpos_a.run = _mpos_safe_run\n"
+        # A device runs the whole suite in one interpreter, so install these\n"
+        "# wrappers once: wrapping the previous wrapper adds a frame per test\n"
+        "# and asyncio.run() ends at the recursion limit.\n"
+        "if not getattr(_mpos_a, '_mpos_wrapped', False):\n"
+        "    _mpos_a._mpos_wrapped = True\n"
+        "    _mpos_a._mpos_orig_run = _mpos_a.run\n"
+        "    _mpos_a._mpos_orig_new_loop = _mpos_a.new_event_loop\n"
+        "    _mpos_a._mpos_orig_loop_rtc = _mpos_a.Loop.run_until_complete\n"
+        "    _mpos_a._mpos_saved = {'cur_task': _mpos_saved_cur_task}\n"
         "\n"
-        "_mpos_orig_new_loop = _mpos_a.new_event_loop\n"
-        "def _mpos_safe_new_loop():\n"
-        "    return _mpos_orig_new_loop()\n"
-        "_mpos_a.new_event_loop = _mpos_safe_new_loop\n"
+        "    def _mpos_safe_run(coro):\n"
+        "        try:\n"
+        "            return _mpos_a._mpos_orig_run(coro)\n"
+        "        finally:\n"
+        "            _mpos_a.core.cur_task = _mpos_a._mpos_saved['cur_task']\n"
+        "    _mpos_a.run = _mpos_safe_run\n"
         "\n"
-        "_mpos_orig_loop_rtc = _mpos_a.Loop.run_until_complete\n"
-        "def _mpos_safe_loop_rtc(aw):\n"
-        "    try:\n"
-        "        return _mpos_orig_loop_rtc(aw)\n"
-        "    finally:\n"
-        "        _mpos_a.core.cur_task = _mpos_saved_cur_task\n"
-        "_mpos_a.Loop.run_until_complete = staticmethod(_mpos_safe_loop_rtc)\n"
+        "    def _mpos_safe_new_loop():\n"
+        "        return _mpos_a._mpos_orig_new_loop()\n"
+        "    _mpos_a.new_event_loop = _mpos_safe_new_loop\n"
+        "\n"
+        "    def _mpos_safe_loop_rtc(aw):\n"
+        "        try:\n"
+        "            return _mpos_a._mpos_orig_loop_rtc(aw)\n"
+        "        finally:\n"
+        "            _mpos_a.core.cur_task = _mpos_a._mpos_saved['cur_task']\n"
+        "    _mpos_a.Loop.run_until_complete = staticmethod(_mpos_safe_loop_rtc)\n"
+        "_mpos_a._mpos_saved['cur_task'] = _mpos_saved_cur_task\n"
     )
 
     code += "import mpos; mpos.TaskManager.disable()\n"
@@ -1021,10 +1099,11 @@ class ProcessBackend:
         with open(path, "rb") as f:
             return f.read()
 
-    def write_remote_file(self, path, data):
+    def write_remote_file(self, path, data, progress=None):
         import base64
-        chunk_size = 192
-        b64 = base64.b64encode(data).decode("ascii")
+        chunk_size = 1024
+        payload = bytes(data)
+        b64 = base64.b64encode(payload).decode("ascii")
         self.exec("_wf = open('{}', 'wb')".format(path))
         try:
             for i in range(0, len(b64), chunk_size):
@@ -1034,8 +1113,11 @@ class ProcessBackend:
                         part
                     )
                 )
+                if progress is not None:
+                    progress(min(i + chunk_size, len(b64)), len(b64))
         finally:
             self.exec("_wf.close()")
+        return len(payload)
 
     # -- input ---------------------------------------------------------
 
@@ -1231,7 +1313,9 @@ class SerialBackend:
             self.ser.rts = False
             time.sleep(1.5)
         self.repl = AIOREPLClient(_SerialStream(self.ser))
-        self.repl.wait_for_boot(timeout=20)
+        # A cold ESP32-S3 boot is 2-40 s. 20 s was not enough between tests
+        # on the MaTouch, where the panel and the filesystem start together.
+        self.repl.wait_for_boot(timeout=45)
         self._cache_display_resolution()
         return True
 
@@ -1297,67 +1381,50 @@ class SerialBackend:
             except Exception:
                 pass
 
-        print("waiting 1 minute for device...")
-        time.sleep(60)
-        return True
-
-        '''
-        # 2. machine.reset() detaches USB from the bus entirely.
-        # On USB/IP passthrough (KVM) we must re-attach after reset.
-        # On direct USB this script doesn't exist — no-op.
-        attach_script = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)),
-            "..", "..", "..", "kvm_usb", "vm", "esp32-usbip-attach.sh",
-        )
-        if os.path.exists(attach_script):
-            subprocess.run(["bash", attach_script], capture_output=True, timeout=10)
-            time.sleep(1)
-
-        # 3. Wait for the serial port to reappear after USB re-enumeration
+        # machine.reset() detaches and re-enumerates the USB device. Keep
+        # reading as soon as the port appears: the boot log is only ~0.5 KB,
+        # but the CDC TX FIFO is small, so a host that sleeps without reading
+        # leaves the device blocked in print(). A blocked main task also stops
+        # draining RX, so the next write times out (the "USB CDC wedge" that
+        # the relay path avoids by polling the port as it boots).
+        print("waiting for device to boot...")
         deadline = time.monotonic() + timeout
-        while not os.path.exists(self.port):
-            if time.monotonic() > deadline:
-                raise TimeoutError(
-                    "Device at {} did not reappear after reset".format(self.port)
-                )
-            time.sleep(0.1)
-
-        # 4. Reconnect and wait for main.py to finish booting.
-        # USB/IP ports can flap — retry up to 20 times (3s apart = ~60s window).
-        # ESP32 boot takes 2-40s depending on apps and BLE init.
-        # Don't use wait_for_boot() here — it sends Ctrl-C after 2s which
-        # interrupts main.py mid-boot. Instead, read serial output directly
-        # until the "Starting asyncio REPL..." sentinel confirms full boot.
         last_err = None
-        for _ in range(20):
+        while time.monotonic() < deadline:
             if not os.path.exists(self.port):
-                time.sleep(3)
+                time.sleep(0.2)
                 continue
             try:
                 ser = _serial.Serial(
                     self.port, self.baudrate, timeout=0.5, write_timeout=2,
                 )
-                try:
-                    t0 = time.monotonic()
-                    data = b""
-                    while time.monotonic() - t0 < min(timeout, 60):
-                        chunk = ser.read(4096)
-                        if chunk:
-                            data += chunk
-                            if b"Starting asyncio REPL..." in data:
-                                return True
-                        time.sleep(0.1)
-                    time.sleep(10) # seems needed to make tests/test_adc_recording.py work?
-                    return True
-                finally:
-                    ser.close()
             except (OSError, _serial.SerialException) as e:
                 last_err = e
-                time.sleep(3)
-        raise RuntimeError(
-            "Device at {} not reachable after reset: {}".format(self.port, last_err)
+                time.sleep(0.5)
+                continue
+            try:
+                data = b""
+                while time.monotonic() < deadline:
+                    chunk = ser.read(4096)
+                    if not chunk:
+                        continue
+                    data += chunk
+                    if b"Starting asyncio REPL..." in data or b">>> " in data:
+                        return True
+            except (OSError, _serial.SerialException) as e:
+                last_err = e
+            finally:
+                try:
+                    ser.close()
+                except Exception:
+                    pass
+            time.sleep(0.5)
+
+        raise TimeoutError(
+            "Device at {} did not finish booting after reset (last error: {})".format(
+                self.port, last_err
+            )
         )
-        '''
 
     def soft_reset(self):
         """Ctrl-D soft reset via existing serial connection, wait for REPL."""
@@ -1450,17 +1517,136 @@ class SerialBackend:
         _os.unlink(tmppath)
         return data
 
-    def write_remote_file(self, path, data):
-        import subprocess, tempfile, os as _os
-        with tempfile.NamedTemporaryFile(suffix=".raw", delete=False) as tmp:
-            tmppath = tmp.name
-        with open(tmppath, "wb") as f:
-            f.write(data)
-        subprocess.run(
-            _mpremote_cmd(self.port, "cp", tmppath, ":{}".format(path)),
-            capture_output=True, timeout=60
-        )
-        _os.unlink(tmppath)
+    def _write_b64_chunks(self, encoded, path, progress):
+        """Put the base64 text on the device and check that all of it arrived.
+
+        One `mpremote fs cp` for the whole file, not an exec per chunk: a
+        pasted payload of 1.5 KB or more is regularly cut short by the
+        device's input buffer (the REPL then reports a syntax error and the
+        caller waits out the exec timeout), while mpremote's own raw-REPL
+        writer has carried a megabyte of base64 over this link. A short copy
+        is retried once; the size check is what catches it.
+        """
+        import re
+        import tempfile
+
+        with tempfile.NamedTemporaryFile(suffix=".b64", delete=False) as tmp:
+            tmp.write(encoded.encode("ascii"))
+            tmp_path = tmp.name
+        try:
+            for attempt in (0, 1):
+                if progress is not None:
+                    progress(0, len(encoded))
+                subprocess.run(
+                    _mpremote_cmd(self.port, "cp", tmp_path,
+                                  ":{}".format(path)),
+                    capture_output=True, timeout=900)
+                out = self.exec(
+                    "import os; print('BSIZE', os.stat({!r})[6])".format(path))
+                match = re.search(rb"BSIZE (\d+)", out)
+                if match is not None and int(match.group(1)) == len(encoded):
+                    if progress is not None:
+                        progress(len(encoded), len(encoded))
+                    return True
+        finally:
+            os.unlink(tmp_path)
+        return False
+
+    def write_remote_file(self, path, data, progress=None):
+        """Write *data* to *path* on the device, whatever its size.
+
+        `mpremote fs cp` cannot carry a binary file (raw paste dies on the
+        first control byte), and one mpremote process per chunk costs about a
+        second of connection setup each. So: gzip when that helps, base64,
+        1 KB chunks through paste mode on one connection, then decode on the
+        device and compare the CRC before the temporary file is removed.
+
+        Chunk size is a reliability limit, not a speed one: a longer pasted
+        payload (1.5 KB measured) is occasionally truncated by the device's
+        aiorepl, which then waits out the exec timeout - 1 KB chunks have not
+        lost one. The floor is about 1 KB/s of payload on the badge.
+
+        The frame loop is frozen for the copy (the REPL drops pasted bytes
+        while it runs) and restored afterwards, so the UI does not repaint
+        until the file is complete.
+        """
+        import base64
+        import binascii
+        import gzip
+        import re
+        import tempfile
+
+        raw = bytes(data)
+        payload = raw
+        packed = False
+        if len(raw) > 4096:
+            candidate = gzip.compress(raw, 6)
+            if len(candidate) < len(raw):
+                payload = candidate
+                packed = True
+
+        crc = binascii.crc32(raw) & 0xFFFFFFFF
+        encoded = base64.b64encode(payload).decode("ascii")
+        b64_path = "/_mpos_push.b64"
+        gz_path = "/_mpos_push.gz"
+
+        out = b""
+        freeze = len(raw) > 65536
+        if freeze:
+            try:
+                self.exec("import mpos.ui; mpos.ui.task_handler.disable()")
+            except Exception:
+                freeze = False
+        try:
+            for _attempt in (0, 1):
+                if self._write_b64_chunks(encoded, b64_path, progress):
+                    break
+            else:
+                raise OSError(
+                    "the device did not accept all {} bytes of {}".format(
+                        len(encoded), path))
+
+            # The decode is a *file* run with mpremote, not a pasted exec:
+            # the OS's aiorepl truncates a multi-line paste of this size, and
+            # a truncated block leaves the REPL interpreting the remainder as
+            # new commands. `mpremote run` has carried the same script over
+            # this link without dropping a byte.
+            script = _decode_script(b64_path, path, gz_path, packed)
+            with tempfile.NamedTemporaryFile(
+                    suffix=".py", mode="w", delete=False) as tmp:
+                tmp.write(script)
+                script_path = tmp.name
+            try:
+                # fs cp carries the script reliably; exec then only has to
+                # read it from flash. (A pasted block of this size is exactly
+                # what the aiorepl truncates, and `mpremote run` pastes.)
+                subprocess.run(
+                    _mpremote_cmd(self.port, "fs", "cp", script_path,
+                                  ":/_mpos_decode.py"),
+                    capture_output=True, timeout=300)
+                out = subprocess.run(
+                    _mpremote_cmd(self.port, "exec",
+                                  "exec(open('/_mpos_decode.py').read())"),
+                    capture_output=True, timeout=900).stdout
+            finally:
+                os.unlink(script_path)
+        finally:
+            if freeze:
+                try:
+                    self.exec("import mpos.ui; mpos.ui.task_handler.enable()")
+                except Exception:
+                    pass
+
+        match = re.search(rb"WROTE (\d+) ([0-9a-f]{8})", out)
+        if match is None:
+            raise OSError("the device did not confirm the write of {}".format(path))
+        size, written_crc = int(match.group(1)), int(match.group(2), 16)
+        if size != len(raw) or written_crc != crc:
+            raise OSError(
+                "{} came back as {} bytes, crc {:08x} (wanted {} bytes, {:08x})"
+                .format(path, size, written_crc, len(raw), crc))
+        return size
+
 
     def press(self, x, y):
         self.exec(
@@ -1657,15 +1843,40 @@ for s in t:
                 pass
 
         code = _build_import_runner_code(tests_dir, coverage=coverage)
+        # The runner snippet is ~3.5 KB, which aiorepl truncates on a slow
+        # link as readily as a test body does. Stage it as well and paste only
+        # a one-line exec: a 1.5 KB paste is where the input buffer starts
+        # losing bytes, and every board carries the same aiorepl.
+        fd, tmpname = tempfile.mkstemp(suffix=".py")
+        try:
+            os.write(fd, code.encode("utf-8"))
+            os.close(fd)
+            staged = subprocess.run(
+                _mpremote_cmd(self.port, "cp", tmpname, ":_runner_wrapper.py"),
+                capture_output=True, timeout=120,
+            )
+            if staged.returncode != 0:
+                detail = (staged.stderr or staged.stdout).decode("utf-8", "replace").strip()
+                raise RuntimeError(
+                    "could not stage the test runner on the device: {}".format(
+                        detail or "mpremote exited {}".format(staged.returncode)
+                    )
+                )
+        finally:
+            try:
+                os.remove(tmpname)
+            except OSError:
+                pass
+        run_code = "exec(open('_runner_wrapper.py').read())"
         last_err = None
         for attempt in range(3):
             try:
                 if line_callback is not None:
                     out = self.repl.exec_streaming(
-                        code, timeout=timeout, line_callback=line_callback
+                        run_code, timeout=timeout, line_callback=line_callback
                     )
                 else:
-                    out = self.exec_multiline(code, timeout=timeout)
+                    out = self.exec_multiline(run_code, timeout=timeout)
                 out_str = out.decode("utf-8", errors="replace")
                 passed = "TEST WAS A SUCCESS" in out_str
                 return passed, out
@@ -1768,7 +1979,7 @@ class MPOSController:
         return mpos_buzzer_acoustic
 
     def buzzer_acoustic_measure(self, notes=None, volume=100, device=None, out_dir=None,
-                                label="buzzer", thresholds=None):
+                                channels=None, label="buzzer", thresholds=None):
         """Play notes on the badge buzzer and score a host microphone recording.
 
         Host-only: needs a USB microphone on the host, ``arecord`` and numpy
@@ -1779,15 +1990,16 @@ class MPOSController:
         return buzzer.verify(
             controller=self, notes=notes or buzzer.DEFAULT_NOTES, volume=volume,
             device=device, out_dir=out_dir or buzzer.DEFAULT_OUT_DIR, label=label,
+            channels=channels,
             thresholds=thresholds,
         )
 
     def buzzer_acoustic_verify(self, notes=None, volume=100, device=None, out_dir=None,
-                               label="buzzer", thresholds=None):
+                               channels=None, label="buzzer", thresholds=None):
         """Like buzzer_acoustic_measure but returns ``(ok, metrics)``."""
         measured = self.buzzer_acoustic_measure(
             notes=notes, volume=volume, device=device, out_dir=out_dir, label=label,
-            thresholds=thresholds,
+            channels=channels, thresholds=thresholds,
         )
         return bool(measured.get("ok")), measured
 
@@ -1800,6 +2012,7 @@ class MPOSController:
         return mpos_dac_acoustic
 
     def dac_acoustic_measure(self, notes=None, file=None, volume=100, device=None,
+                             channels=None,
                              out_dir=None, label="dac", output=None, thresholds=None,
                              capture_gain=None):
         """Play tones (or *file*) on the badge DAC and score a host recording.
@@ -1814,6 +2027,7 @@ class MPOSController:
             notes = dac.DEFAULT_NOTES
         return dac.verify(
             controller=self, notes=notes, file=file, volume=volume, device=device,
+            channels=channels,
             out_dir=out_dir or dac.DEFAULT_OUT_DIR, label=label,
             output=output or dac.DEFAULT_OUTPUT, thresholds=thresholds,
             capture_gain=capture_gain,
@@ -1821,11 +2035,12 @@ class MPOSController:
 
     def dac_acoustic_verify(self, notes=None, file=None, volume=100, device=None,
                             out_dir=None, label="dac", output=None, thresholds=None,
-                            capture_gain=None):
+                            capture_gain=None, channels=None):
         """Like dac_acoustic_measure but returns ``(ok, metrics)``."""
         measured = self.dac_acoustic_measure(
             notes=notes, file=file, volume=volume, device=device, out_dir=out_dir,
             label=label, output=output, thresholds=thresholds, capture_gain=capture_gain,
+            channels=channels,
         )
         return bool(measured.get("ok")), measured
 
@@ -1934,8 +2149,9 @@ class MPOSController:
     def read_file(self, path):
         return self._backend._read_remote_file(path)
 
-    def write_file(self, path, data):
-        self._backend.write_remote_file(path, data)
+    def write_file(self, path, data, progress=None):
+        """Write a file on the device, verified where the transport allows it."""
+        return self._backend.write_remote_file(path, data, progress=progress)
 
     def get_widget_tree(self):
         return self._backend.get_widget_tree()
@@ -1973,7 +2189,7 @@ def main():
     parser = argparse.ArgumentParser(description="MicroPythonOS Controller")
     parser.add_argument(
         "action", nargs="?", default="exec",
-        help="Action: exec, eval, screenshot, startapp, freespace, backscreen, installapp, listapps, deleteapp, click, longpress, drag (default: exec)",
+        help="Action: exec, eval, screenshot, startapp, freespace, backscreen, installapp, listapps, deleteapp, push, click, longpress, drag (default: exec)",
     )
     parser.add_argument("args", nargs="*", help="Arguments")
     parser.add_argument("--binary", help="Path to lvgl_micropy_unix binary")
@@ -2033,6 +2249,30 @@ def main():
             out = ctrl.exec("from mpos import AppManager ; AppManager.start_app({!r})".format(appname))
             sys.stdout.buffer.write(out)
             sys.stdout.buffer.write(b"\n")
+    elif args.action == "push":
+        # The only way a file of any size gets onto a badge: mpremote fs cp
+        # cannot carry binary, and the serial link is ~2-3 KB/s. gzip, base64
+        # and 3 KB chunks happen inside write_file; the device checks the CRC.
+        if len(args.args) < 2:
+            print("error: push needs <local> <remote>", file=sys.stderr)
+            return 1
+        local, remote = args.args[0], args.args[1]
+        if remote.startswith(":"):
+            remote = remote[1:]
+        with open(local, "rb") as f:
+            data = f.read()
+        last = [-1]
+
+        def progress(done, total):
+            percent = done * 100 // total
+            if percent >= last[0] + 10 or done == total:
+                last[0] = percent
+                print("  {}% ({} bytes)".format(percent, done), flush=True)
+
+        with ctrl:
+            size = ctrl.write_file(remote, data, progress=progress)
+        print("Wrote {} ({} bytes)".format(remote, size))
+        return 0
     elif args.action == "freespace":
         with ctrl:
             free = ctrl.check_free_space()

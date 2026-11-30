@@ -72,6 +72,14 @@ jobs:
           echo "OS_VERSION=$OS_VERSION" >> $GITHUB_OUTPUT
           echo "Extracted version: $OS_VERSION"
 
+      - name: Cache preloaded apps from BadgeHub
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tmp/preload_cache
+          key: preload-apps-v1-${{ hashFiles('scripts/preload_apps.txt') }}
+          restore-keys: |
+            preload-apps-v1-
+
       - name: Build LVGL MicroPython esp32
         run: |
           ./scripts/build_mpos.sh esp32
@@ -154,6 +162,14 @@ jobs:
           OS_VERSION=$(grep "release = " internal_filesystem/lib/mpos/build_info.py | cut -d "=" -f 2 | cut -d "#" -f 1 | tr -d " " | tr -d '"')
           echo "OS_VERSION=$OS_VERSION" >> $GITHUB_OUTPUT
           echo "Extracted version: $OS_VERSION"
+
+      - name: Cache preloaded apps from BadgeHub
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tmp/preload_cache
+          key: preload-apps-v1-${{ hashFiles('scripts/preload_apps.txt') }}
+          restore-keys: |
+            preload-apps-v1-
 
       - name: Build LVGL MicroPython esp32s3
         run: |
@@ -246,6 +262,14 @@ jobs:
       - name: Run syntax tests on unix
         run: |
           ./tests/syntax.sh
+
+      - name: Run littlefs2e extent and defragmentation tests
+        run: |
+          # The fork's test runner parses the .toml cases with the `toml`
+          # module, which the runner images do not ship.
+          python3 -m venv .venv-littlefs
+          .venv-littlefs/bin/pip install --disable-pip-version-check toml
+          PATH="$PWD/.venv-littlefs/bin:$PATH" ./tests/littlefs_run.sh --full
 
       - name: Run unit tests on unix
         run: |

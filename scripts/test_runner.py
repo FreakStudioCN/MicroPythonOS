@@ -44,7 +44,11 @@ Examples:
     # Throttle the desktop process to simulate a slow CI runner (desktop only)
     python3 scripts/test_runner.py --cpulimit 10 tests/test_graphical_infinite_list.py
 
+    # Desktop: show the SDL window while the tests run (headless by default)
+    python3 scripts/test_runner.py --show-window tests/test_graphical_about_app.py
+
     MPOS_TEST_PORT env var sets the default serial port (default: /dev/ttyACM0).
+    MPOS_TEST_SHOW_WINDOW=1 does the same as --show-window.
 """
 
 import argparse
@@ -61,7 +65,7 @@ import time
 
 
 sys.path.insert(0, os.path.dirname(__file__))
-from mpos_controller import ProcessBackend, SerialBackend
+from mpos_controller import ProcessBackend, SerialBackend, _mpremote_cmd
 
 
 REPO_ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
@@ -70,6 +74,16 @@ FS_ROOT = os.path.join(REPO_ROOT, "internal_filesystem")
 BUILD_DIR = os.path.join(REPO_ROOT, "lvgl_micropython", "build")
 
 MAX_RETRIES = 3
+
+# Desktop tests run with SDL's dummy video driver, so no window opens. Each
+# test file starts a new binary, and on macOS every new window took the
+# keyboard focus from whatever the user was typing in. The tests do not need
+# the window: LVGL renders without it and simulated input has its own indev.
+HEADLESS_SDL_ENV = {
+    "SDL_VIDEO_DRIVER": "dummy",  # SDL3 (the macOS build links sdl2-compat)
+    "SDL_VIDEODRIVER": "dummy",  # SDL2
+    "SDL_MAC_BACKGROUND_APP": "1",  # no activation if a window opens anyway
+}
 
 ONDEVICE_SKIP = {
     "test_apps_manifest.py",
@@ -84,6 +98,27 @@ ONDEVICE_SKIP = {
 COVERAGE_RE = re.compile(
     r"=== COVERAGE_DATA ===\n(.*?)\n=== END_COVERAGE_DATA ===", re.DOTALL
 )
+
+
+def _configure_desktop_display(show_window, environ=None):
+    """Make the desktop binaries headless unless the window is wanted.
+
+    Variables already set in the environment are kept, so a caller can still
+    pick another SDL video driver. A driver set under only one of its two
+    names is copied to the other, so SDL2 and SDL3 both use it. The test
+    binaries inherit the result. Returns True when the run is headless.
+    """
+    environ = os.environ if environ is None else environ
+    show = environ.get("MPOS_TEST_SHOW_WINDOW", "").strip().lower()
+    if show_window or show in ("1", "true", "yes", "on"):
+        return False
+    driver = (environ.get("SDL_VIDEO_DRIVER") or environ.get("SDL_VIDEODRIVER")
+              or HEADLESS_SDL_ENV["SDL_VIDEO_DRIVER"])
+    for key in ("SDL_VIDEO_DRIVER", "SDL_VIDEODRIVER"):
+        if not environ.get(key):
+            environ[key] = driver
+    environ.setdefault("SDL_MAC_BACKGROUND_APP", HEADLESS_SDL_ENV["SDL_MAC_BACKGROUND_APP"])
+    return environ["SDL_VIDEO_DRIVER"] == "dummy"
 
 
 def _resolve_binary():
@@ -263,6 +298,41 @@ def _serial_log_write(log_f, direction, data):
         log_f.flush()
     except OSError:
         pass
+
+
+def _freeze_ui(backend, log_f=None):
+    """Stop the background frame loop before an on-device test run.
+
+    The tests drive LVGL themselves (wait_for_render), and on a slow panel
+    link the frame loop is what truncates a pasted payload. A firmware whose
+    mpos.ui has no task_handler (or a test that already disabled it) is fine.
+    """
+    try:
+        backend.exec(
+            "import mpos.ui as _mpos_ui\n"
+            "_mpos_ui.task_handler.disable()\n",
+            timeout=20,
+        )
+    except Exception as error:
+        _serial_log_write(
+            log_f, "TST",
+            "could not freeze the UI: {}\n".format(error).encode(),
+        )
+
+
+def _thaw_ui(backend, log_f=None):
+    """Let the frame loop run again after an on-device test run."""
+    try:
+        backend.exec(
+            "import mpos.ui as _mpos_ui\n"
+            "_mpos_ui.task_handler.enable()\n",
+            timeout=20,
+        )
+    except Exception as error:
+        _serial_log_write(
+            log_f, "TST",
+            "could not thaw the UI: {}\n".format(error).encode(),
+        )
 
 
 def _find_usb_device_info(port):
@@ -775,11 +845,24 @@ def _run_one_test(test_path, backend, tests_dir, timeout, log_path, reset=False,
             log_f, "TST",
             b"--- " + os.path.basename(test_path).encode() + b" ---\n",
         )
-        passed, out = be.run_test_file(
-            test_path, tests_dir=tests_dir, timeout=timeout,
-            line_callback=_line_cb,
-            **({"coverage": coverage} if backend == "process" else {})
-        )
+        # A slow panel link (the MaTouch's CH340 at 115200) is starved by the
+        # LVGL frame loop: staging the test and pasting the runner snippet
+        # come back truncated (an IndentationError in the wrapper, or
+        # mpremote's "could not complete raw paste"). The graphical tests
+        # drive lv.task_handler() themselves through wait_for_render(), so the
+        # background handler can stay off for the run and the REPL gets the
+        # whole loop.
+        if backend == "serial":
+            _freeze_ui(be, log_f)
+        try:
+            passed, out = be.run_test_file(
+                test_path, tests_dir=tests_dir, timeout=timeout,
+                line_callback=_line_cb,
+                **({"coverage": coverage} if backend == "process" else {})
+            )
+        finally:
+            if backend == "serial":
+                _thaw_ui(be, log_f)
         _serial_log_write(log_f, "RX", out)
     finally:
         if cpulimit_proc is not None:
@@ -909,6 +992,34 @@ def _run_tests(test_files, backend, tests_dir, timeout, reset=False, coverage=Fa
     return len(failed) == 0, merged
 
 
+def _install_test_unittest(port=None):
+    """Put a source unittest on the device, where a frozen one may be stripped.
+
+    mpy-cross removes `assert` at every -O level, so a firmware whose frozen
+    modules are compiled at -O3 (the release builds) has unittest methods that
+    cannot fail: every test would pass vacuously. sys.path puts 'lib' first on
+    the device, so internal_filesystem/lib/unittest/__init__.py shadows the
+    frozen copy, and the runner's own assert self-check then repairs the
+    module it already imported.
+    """
+    source = os.path.join(FS_ROOT, "lib", "unittest", "__init__.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        subprocess.run(
+            _mpremote_cmd(port, "exec",
+                          "import os; os.path.isdir('/lib') or os.mkdir('/lib'); "
+                          "os.path.isdir('/lib/unittest') or os.mkdir('/lib/unittest')"),
+            capture_output=True, timeout=30)
+        subprocess.run(
+            _mpremote_cmd(port, "cp", source, ":/lib/unittest/__init__.py"),
+            capture_output=True, timeout=120)
+    except Exception:
+        # A device without room for it still runs; the runner reports the
+        # stripped-unittest FATAL instead of a false green.
+        pass
+
+
 def _install_test_apps(port=None):
     install_script = os.path.join(REPO_ROOT, "scripts", "install_test_apps.sh")
     if not os.path.isfile(install_script):
@@ -980,6 +1091,12 @@ def main():
              "Requires cpulimit to be installed.",
     )
     parser.add_argument(
+        "--show-window", action="store_true",
+        help="Show the SDL window of the desktop binary (desktop only). By "
+             "default the tests run headless so the window does not take "
+             "the keyboard focus; MPOS_TEST_SHOW_WINDOW=1 does the same.",
+    )
+    parser.add_argument(
         "--coverage-save", default=None,
         help="Save merged coverage JSON to FILE (use with --coverage-load to merge runs)",
     )
@@ -1044,12 +1161,19 @@ def main():
         print("WARNING: --relayport has no effect without --reset, ignoring")
     if args.logserial and not args.ondevice:
         print("WARNING: --logserial has no effect without --ondevice, ignoring")
+    if args.show_window and args.ondevice:
+        print("WARNING: --show-window has no effect with --ondevice, ignoring")
+
+    if not args.ondevice:
+        _configure_desktop_display(args.show_window)
 
     if args.port:
         os.environ["MPOS_TEST_PORT"] = args.port
     if args.ondevice and not os.environ.get("MPOS_TEST_PORT"):
         os.environ["MPOS_TEST_PORT"] = "/dev/ttyACM0"
 
+    if args.ondevice:
+        _install_test_unittest(args.port)
     if args.ondevice and not args.no_install_test_apps:
         _install_test_apps(args.port)
 

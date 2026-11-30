@@ -10,6 +10,8 @@
 # local scratch: logs, screenshots and camera-validation artifacts
 tmp/
 web/.preload_bundled_apps/
+web/.preload_stage/
+.venv-preload/
 
 trash/
 
@@ -25,6 +27,7 @@ internal_filesystem.mpy/
 # config files etc:
 internal_filesystem/data
 internal_filesystem/cache_audio
+internal_filesystem/cache
 internal_filesystem/prefs
 internal_filesystem/sdcard
 internal_filesystem/tests
@@ -65,3 +68,4 @@ c_mpos/breakout/build
 
 # local API key
 ppq_api.txt
+internal_filesystem/doom1.wad
