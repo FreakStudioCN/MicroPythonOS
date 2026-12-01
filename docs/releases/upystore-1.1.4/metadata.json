@@ -8,7 +8,10 @@
   "description": "Independent MicroPythonOS storefront for upystore.io, with verified package installs and app-owned update notifications.",
   "release_notes": "Preserve pending updates across notification entry, filtered search, failed requests and activity resume. Reject stale receipts for uninstalled apps, recheck update-only installation immediately before promotion, retain reconnect eligibility and avoid recursive render callbacks.",
   "mpk_sha256": "6adf06265740ec8d53ef7d6cab204fd80ade9fadbfe7ac285355aaf5efd7aba4",
-  "uploaded": false,
-  "published": false,
-  "metadata_format": "form draft; not an upload API contract"
+  "uploaded": true,
+  "published": true,
+  "metadata_format": "published release record; not an upload API contract",
+  "published_revision": 1,
+  "published_at": "2026-12-01T03:05:27.280Z",
+  "public_page": "https://badgehub.eu/page/project/com.freakstudio.upystore"
 }

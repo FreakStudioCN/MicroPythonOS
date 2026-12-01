@@ -42,7 +42,7 @@ https://github.com/MicroPythonOS/MicroPythonOS/issues/207
 The former shared integration was merged as official PR #415. This separate
 application is not a new official PR. Organization-branch commits,
 public app-store publication, official PR submission and official merge are
-separate states; this delivery does not publish an app or open/merge a PR.
+separate states. The initial delivery did not publish the app; the BadgeHub release completed on 2026-12-01 is recorded below. No new official OS PR was opened.
 
 ## Reviewed-fix refresh (2026-11-30)
 
@@ -50,7 +50,7 @@ PR #415 async/extent extraction, guarded progress callbacks and failed-detail re
 
 Current results: docs/test-results/upystore-standalone-2026-11-30.md
 
-BadgeHub preparation: docs/releases/upystore-1.1.1/README.md (not published).
+Historical BadgeHub preparation: docs/releases/upystore-1.1.1/README.md (superseded by 1.1.4).
 
 ## Update-list and uninstall-race repairs
 
@@ -58,3 +58,14 @@ Use the 1.1.4 package in docs/releases/upystore-1.1.4/. Version 1.1.1 is histori
 Search/offline/initial renders no longer replace the complete pending-update registry. Update-only installation checks actual installed files immediately before promotion. Waiting/error states and pending update actions survive foreground rendering and Activity resume.
 
 Current results: docs/test-results/upystore-repair-2026-11-30.md
+
+## BadgeHub publication (2026-12-01)
+
+uPyStore 1.1.4 is published as revision 1:
+https://badgehub.eu/page/project/com.freakstudio.upystore
+
+Public package integrity and D-Shell installation through the existing AppStore BadgeHub backend, Open and return were verified. The original store files and preferences were preserved. This is app distribution, not a new OS PR or an all-app/OTA acceptance.
+
+Results and reproduction: docs/test-results/upystore-badgehub-2026-12-01.md
+
+On the existing AppStore, select BadgeHub, refresh/search for uPyStore, open its details, install and then choose Open. The published app uses upystore.io independently.

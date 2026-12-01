@@ -1,0 +1,49 @@
+{
+  "published": true,
+  "version": "1.1.4",
+  "revision": 1,
+  "published_at": "2026-12-01T03:05:27.280Z",
+  "public_page": "https://badgehub.eu/page/project/com.freakstudio.upystore",
+  "api": "https://badgehub.eu/api/v3/projects/com.freakstudio.upystore",
+  "index": "https://badgehub.eu/api/v3/project-summaries?badge=mpos_api_0",
+  "discoverable_for_api_0": true,
+  "files": [
+    {
+      "file": "com.freakstudio.upystore_1.1.4.mpk",
+      "url": "https://badgehub.eu/api/v3/projects/com.freakstudio.upystore/rev1/files/com.freakstudio.upystore_1.1.4.mpk",
+      "size_bytes": 38554,
+      "sha256": "6adf06265740ec8d53ef7d6cab204fd80ade9fadbfe7ac285355aaf5efd7aba4",
+      "matches_tested_artifact": true,
+      "comparison": "exact bytes"
+    },
+    {
+      "file": "repair-1.1.4-store.png",
+      "url": "https://badgehub.eu/api/v3/projects/com.freakstudio.upystore/rev1/files/repair-1.1.4-store.png",
+      "size_bytes": 16460,
+      "sha256": "b486a31187cefd5d9a94567da0bb7276d03c98e646fc32c3bd317d41d5041a61",
+      "matches_tested_artifact": true,
+      "comparison": "exact bytes"
+    },
+    {
+      "file": "repair-1.1.4-calculator.png",
+      "url": "https://badgehub.eu/api/v3/projects/com.freakstudio.upystore/rev1/files/repair-1.1.4-calculator.png",
+      "size_bytes": 4634,
+      "sha256": "9abee0f737ad2167f32738befd70984ce1067cee49a9177a8d3f63a62b59f9a7",
+      "matches_tested_artifact": true,
+      "comparison": "exact bytes"
+    },
+    {
+      "file": "icon-64x64.png",
+      "url": "https://badgehub.eu/api/v3/projects/com.freakstudio.upystore/rev1/files/icon-64x64.png",
+      "size_bytes": 1764,
+      "sha256": "5732b61b509a52552a1988474a068572630f2b54a54330f76720c8bac1ed717c",
+      "matches_tested_artifact": true,
+      "comparison": "decoded pixels"
+    }
+  ],
+  "mpk_structure_and_manifest": "passed",
+  "device_install_after_publication": "passed on D-Shell ESP32-S3 N16R8 / MicroPythonOS 0.21.2 / API 0 / existing AppStore 1.5.4",
+  "raw_failures": "Initial urllib default User-Agent received 403/error code 1010; MicroPythonOS User-Agent returned 200. Device requests initially encountered OSError -29312; normal reopen/retry completed discovery, public installation and live catalog load. All attempts retained separately.",
+  "device_checks": 9,
+  "new_camera_video": false
+}
