@@ -372,12 +372,10 @@ async def _install_package(app, progress_callback, space_callback, update_only):
             'sha256': actual_hash,
         }
         write_receipt(fullname, receipt)
-        promoted = False
         if had_old:
-            try:
-                remove_tree(backup)
-            except Exception as error:
-                logger.warning('APPSTORE_BACKUP_CLEANUP_PENDING %s %s', fullname, error)
+            # The vacated stage is cleaned on exit and before the next install.
+            os.rename(backup, stage)
+        promoted = False
         if progress_callback:
             try:
                 await progress_callback(100)
