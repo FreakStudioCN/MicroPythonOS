@@ -6,7 +6,7 @@ installed-app management, version display, uninstall, Update All, settings and
 background update notifications while connecting to `https://upystore.io/`.
 It does not replace `com.micropythonos.appstore` or change its BadgeHub backend.
 
-Application: `com.freakstudio.upystore` version **1.1.7** (unpublished source, BadgeHub release 1.1.4). This supersedes the
+Application: `com.freakstudio.upystore` version **1.1.8** (unpublished source, BadgeHub release 1.1.4). This supersedes the
 early simplified 1.0.0 prototype using the same application identity.
 
 ## Installation
@@ -14,16 +14,16 @@ early simplified 1.0.0 prototype using the same application identity.
 Build a deterministic local MPK from the repository root:
 
 ```text
-python scripts/package_upystore.py --output-dir tmp/upystore-release --revision 6
+python scripts/package_upystore.py --output-dir tmp/upystore-release --revision 7
 ```
 
 For a fresh installation only (the installer removes an existing target directory),
-install `com.freakstudio.upystore_r6.mpk` using MicroPythonOS's package installer
+install `com.freakstudio.upystore_r7.mpk` using MicroPythonOS's package installer
 or copy it to the device and run:
 
 ```python
 from mpos import AppManager
-AppManager.install_mpk('/data/com.freakstudio.upystore_r6.mpk', '/apps/com.freakstudio.upystore')
+AppManager.install_mpk('/data/com.freakstudio.upystore_r7.mpk', '/apps/com.freakstudio.upystore')
 AppManager.refresh_apps()
 ```
 

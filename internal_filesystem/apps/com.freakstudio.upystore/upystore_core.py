@@ -439,7 +439,7 @@ class UPyStoreUpdateManager:
                             'revision': app_data.get('revision'),
                         })
                 except Exception as e:
-                    logger.error('error checking %s: %s', app_data, e)
+                    logger.error('Error checking app update: %s', type(e).__name__)
 
             self.updatable_apps = updatable
 

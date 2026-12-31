@@ -384,14 +384,12 @@ class DownloadManager:
                 await TaskManager.sleep_ms(200)
         
         except Exception as e:
-            # Exception strings from aiohttp often embed the full URL —
-            # scrub it before printing when the caller asked for redaction.
-            err_str = str(e)
-            if redact_url and url in err_str:
-                err_str = err_str.replace(url, log_url)
-            logger.error("Exception during download: %s", err_str)
-            import sys
-            sys.print_exception(e)
+            if redact_url:
+                logger.error("Exception during download: %s", type(e).__name__)
+            else:
+                logger.error("Exception during download: %s", str(e))
+                import sys
+                sys.print_exception(e)
             if fd:
                 fd.close()
             raise  # Re-raise the exception instead of suppressing it

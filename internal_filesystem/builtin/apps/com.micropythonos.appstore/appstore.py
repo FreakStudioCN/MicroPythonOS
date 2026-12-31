@@ -529,7 +529,8 @@ class AppStore(Activity):
             self._catalog_error = True
             logger.warning("APPSTORE_CATALOG_FAILED %s", type(e).__name__)
             if self.has_foreground():
-                self._show_scan_message("Store unavailable", "Check WiFi and reopen the store to retry. Installed apps remain available.")
+                reason = "Invalid store catalog." if isinstance(e, ValueError) else "Could not load the store catalog."
+                self._show_scan_message("Store unavailable", reason + " Reopen the store to retry. Installed apps remain available.")
             self._resolve_pending_deeplink(index_available=False)
             return
         if getattr(self, "_destroyed", False):
@@ -539,15 +540,7 @@ class AppStore(Activity):
             _net_bytes = len(response) if response is not None else -1
             logger.debug("appstore-perf: phase2 network fetch took=%dms bytes=%d", _net_took, _net_bytes)
             _t_parse = time.ticks_ms()
-        try:
-            parsed = response
-        except Exception as e:
-            logger.warning("could not parse store index: %s", type(e).__name__)
-            self._catalog_error = True
-            if self.has_foreground():
-                self._show_scan_message("Store unavailable", "Check WiFi and reopen the store to retry. Installed apps remain available.")
-            self._resolve_pending_deeplink(index_available=False)
-            return
+        parsed = response
         if __debug__:
             _n_parsed = len(parsed) if parsed is not None else -1
             logger.debug("appstore-perf: phase2 json parse took=%dms entries=%d", time.ticks_diff(time.ticks_ms(), _t_parse), _n_parsed)
