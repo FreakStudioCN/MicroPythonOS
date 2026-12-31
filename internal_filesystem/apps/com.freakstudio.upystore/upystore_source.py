@@ -100,7 +100,7 @@ async def request(url, timeout=35, **kwargs):
 
     try:
         await TaskManager.wait_for(wait_turn(), 120)
-        return await TaskManager.wait_for(DownloadManager.download_url(url, **kwargs), timeout)
+        return await TaskManager.wait_for(DownloadManager.download_url(url, redact_url=True, **kwargs), timeout)
     except Exception as error:
         logger.warning('APPSTORE_HTTP_FAILED %s', type(error).__name__)
         raise

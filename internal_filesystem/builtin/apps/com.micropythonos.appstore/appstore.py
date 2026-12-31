@@ -525,11 +525,11 @@ class AppStore(Activity):
             response = await store_source.fetch_index(json_url)
             self._catalog_error = False
         except Exception as e:
-            if __debug__: logger.debug("store index unavailable (%s), showing installed apps only", e)
+            if __debug__: logger.debug("store index unavailable (%s), showing installed apps only", type(e).__name__)
             self._catalog_error = True
-            logger.warning("APPSTORE_CATALOG_FAILED %s %s", type(e).__name__, str(e))
+            logger.warning("APPSTORE_CATALOG_FAILED %s", type(e).__name__)
             if self.has_foreground():
-                self._show_scan_message("Store unavailable", "%s. Check WiFi and reopen the store to retry. Installed apps remain available." % store_source.error_text(e)[:90])
+                self._show_scan_message("Store unavailable", "Check WiFi and reopen the store to retry. Installed apps remain available.")
             self._resolve_pending_deeplink(index_available=False)
             return
         if getattr(self, "_destroyed", False):
@@ -542,10 +542,10 @@ class AppStore(Activity):
         try:
             parsed = response
         except Exception as e:
-            logger.warning("could not parse store index: %s", e)
+            logger.warning("could not parse store index: %s", type(e).__name__)
             self._catalog_error = True
             if self.has_foreground():
-                self._show_scan_message("Store unavailable", "%s. Check WiFi and reopen the store to retry. Installed apps remain available." % store_source.error_text(e)[:90])
+                self._show_scan_message("Store unavailable", "Check WiFi and reopen the store to retry. Installed apps remain available.")
             self._resolve_pending_deeplink(index_available=False)
             return
         if __debug__:

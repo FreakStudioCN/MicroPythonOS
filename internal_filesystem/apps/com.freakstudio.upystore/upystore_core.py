@@ -87,9 +87,9 @@ def _find_download_file(files, preferred_exts, app_version=None, main_executable
 
 async def fetch_badgehub_project_details(details_url):
     try:
-        response = await DownloadManager.download_url(details_url)
+        response = await DownloadManager.download_url(details_url, redact_url=True)
     except Exception as e:
-        logger.warning('could not fetch details from %s: %s', details_url, e)
+        logger.warning('Could not fetch project details: %s', type(e).__name__)
         return {}
 
     try:

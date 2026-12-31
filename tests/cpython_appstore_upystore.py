@@ -261,7 +261,7 @@ class HostTests(EnvironmentMixin, unittest.TestCase):
         self.assertEqual(result[0]["slug"], "com.test.other")
 
     def test_json_response_rejected_while_streaming_over_limit(self):
-        async def download(url, chunk_callback=None):
+        async def download(url, chunk_callback=None, redact_url=False):
             await chunk_callback(b"12345")
             await chunk_callback(b"67890")
             self.fail("Oversized response must stop collection")
@@ -274,7 +274,7 @@ class HostTests(EnvironmentMixin, unittest.TestCase):
         active = 0
         peak = 0
 
-        async def download(url):
+        async def download(url, redact_url=False):
             nonlocal active, peak
             active += 1
             peak = max(peak, active)
@@ -294,7 +294,7 @@ class HostTests(EnvironmentMixin, unittest.TestCase):
         self.assertEqual(self.source._REQUESTS, [])
 
     def test_cancelled_queued_request_releases_its_place(self):
-        async def download(url):
+        async def download(url, redact_url=False):
             await asyncio.sleep(0.03)
             return b"ok"
 
@@ -368,7 +368,7 @@ class InstallationTests(EnvironmentMixin, unittest.TestCase):
                 "file_sha256": hashlib.sha256(data).hexdigest(),
             }
 
-        async def download(url, chunk_callback):
+        async def download(url, chunk_callback, redact_url=False):
             for offset in range(0, len(data), 128):
                 await chunk_callback(data[offset : offset + 128])
             return True

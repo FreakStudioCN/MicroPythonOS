@@ -76,7 +76,7 @@ def changed_apps(base):
 
 
 def describe(name):
-    path = os.path.join(APPS_DIR, name)
+    path = APPS_DIR + '/' + name
     repo = "."
     if os.path.islink(path):
         return {
