@@ -401,7 +401,7 @@ class UPyStoreUpdateManager:
             if index_url is None:
                 index_url = upystore_source.index_url()
 
-            if __debug__: logger.debug('APPSTORE_UPDATE_SOURCE %s %s', selected_source, index_url)
+            if __debug__: logger.debug('APPSTORE_UPDATE_SOURCE %s', selected_source)
             try:
                 response = await upystore_source.fetch_updates(index_url)
             except Exception as e:

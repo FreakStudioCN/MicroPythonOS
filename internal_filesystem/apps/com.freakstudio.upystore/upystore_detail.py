@@ -115,11 +115,11 @@ class UPyStoreDetail(Activity):
     async def _download_icon(self):
         if not self.app.icon_url:
             return
-        if __debug__: logger.debug('downloading icon for %s from %s', self.app.fullname, self.app.icon_url)
+        if __debug__: logger.debug('downloading icon for %s', self.app.fullname)
         try:
             self.app.icon_data = await upystore_source.request(self.app.icon_url, timeout=10)
         except Exception as e:
-            if __debug__: logger.debug('download of %s failed: %s', self.app.icon_url, e)
+            if __debug__: logger.debug('Icon download failed for %s: %s', self.app.fullname, type(e).__name__)
             self._icon_download_started = False
             return
         if not self.has_foreground():
@@ -357,7 +357,7 @@ class UPyStoreDetail(Activity):
         buttoncont.clean()
         buttoncont.set_style_pad_all(4, lv.PART.MAIN)
         buttoncont.set_style_pad_column(3, lv.PART.MAIN)
-        if __debug__: logger.debug('adding (un)install button for url: %s', self.app.download_url)
+        if __debug__: logger.debug('adding (un)install button for %s', self.app.fullname)
         self.install_button = lv.button(buttoncont)
         self.install_button.set_style_pad_hor(3, lv.PART.MAIN)
         self.install_button.set_flex_grow(1)
@@ -439,7 +439,7 @@ class UPyStoreDetail(Activity):
         if __debug__: logger.debug('install button clicked for %s', app_obj)
         download_url = app_obj.download_url
         fullname = app_obj.fullname
-        if __debug__: logger.debug('with %s and fullname %s', download_url, fullname)
+        if __debug__: logger.debug('for %s', fullname)
         label_text = self.install_label.get_text()
         if label_text == self.action_label_install:
             if not download_url:
@@ -462,7 +462,7 @@ class UPyStoreDetail(Activity):
     def update_button_click(self, app_obj):
         download_url = app_obj.download_url
         fullname = app_obj.fullname
-        if __debug__: logger.debug('update button clicked for %s and fullname %s', download_url, fullname)
+        if __debug__: logger.debug('update button clicked for %s', fullname)
         if not download_url:
             if __debug__: logger.debug('no download_url yet, ignoring')
             return

@@ -334,7 +334,7 @@ async def _install_package(app, progress_callback, space_callback, update_only):
     previous_receipt = read_receipt(fullname)
     promoted = False
     had_old = False
-    if __debug__: logger.debug('APPSTORE_PACKAGE_REQUEST %s', url)
+    if __debug__: logger.debug('APPSTORE_PACKAGE_REQUEST')
     try:
         with open(archive, 'wb') as output:
 
