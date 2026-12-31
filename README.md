@@ -11,7 +11,7 @@
 
 1. 用 USB-C 数据线供电，在 Settings 连接可访问互联网的 Wi-Fi。
 2. 打开内置 AppStore。若设置中有 Store Source，选择 BadgeHub。`8484908a` 自带的 AppStore 1.5.0 没有此选项，直接使用默认 BadgeHub。在 All 列表中找到 uPyStore，打开详情核对发布者 FreakStudio 和版本，点 Install。旧版没有搜索框，详情也不显示包名。若列表中没有该应用，可按下文手动安装 1.1.4。在线目录版本以页面为准。
-3. 等待独立商城从 upystore.io 加载列表。返回桌面后可从 uPyStore 图标再次打开。内置商城也可[切换数据源](docs/appstore-upystore.md)，切换不会安装独立应用。
+3. 安装完成后在详情页点 Open，等待独立商城从 upystore.io 加载列表。返回桌面后可从 uPyStore 图标再次打开。带 Store Source 设置的内置商城也可[切换数据源](docs/appstore-upystore.md)，切换不会安装独立应用。
 
 要固定使用历史版本，下载 [1.1.4 原包](docs/releases/upystore-1.1.4/com.freakstudio.upystore_1.1.4.mpk)（GitHub 文件页选 Download raw file）。[发布说明](docs/releases/upystore-1.1.4/README.md)中的 BadgeHub revision 1 与本地打包编号相互独立。
 
