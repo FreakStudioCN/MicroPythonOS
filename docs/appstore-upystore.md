@@ -1,6 +1,6 @@
 # Optional uPyStore backend for AppStore
 
-[返回安装入口](../README.md) · 内置 AppStore 1.5.8 为未发布源码，以下保留历史版本说明。
+[返回安装入口](../README.md) · 内置 AppStore 1.5.9 为未发布源码，以下保留历史版本说明。
 
 The builtin AppStore can use upystore.io while retaining BadgeHub as its default.
 Select **uPyStore** in Store Source; existing explicit choices are preserved.
@@ -78,10 +78,10 @@ these sources in the normal built-in archive.
 From the repository root, using host Python:
 
 ```text
-python scripts/package_appstore.py --output-dir tmp/appstore-standards-release --revision 7
+python scripts/package_appstore.py --output-dir tmp/appstore-standards-release --revision 8
 ```
 
-The script writes `com.micropythonos.appstore_r7.mpk` and `release.json`, including
+The script writes `com.micropythonos.appstore_r8.mpk` and `release.json`, including
 package and per-file SHA256 values. The local revision is not a store publication.
 It preserves the official flat app layout and packages only this builtin app.
 
@@ -91,7 +91,7 @@ do not repeatedly interrupt it with raw-REPL attach commands. In the running REP
 
 ```python
 from mpos import AppManager
-AppManager.install_mpk('/data/com.micropythonos.appstore_r7.mpk',
+AppManager.install_mpk('/data/com.micropythonos.appstore_r8.mpk',
                        '/apps/com.micropythonos.appstore')
 import machine
 machine.reset()

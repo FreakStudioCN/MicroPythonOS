@@ -115,7 +115,7 @@ class TestAppStoreSingleListBuild(unittest.TestCase):
 
         json_data = json.dumps(entries)
 
-        async def _fake_download(url):
+        async def _fake_download(url, redact_url=False):
             return json_data
 
         orig_dl = dm.DownloadManager.download_url

@@ -177,7 +177,7 @@ async def report_badgehub_install(fullname, revision):
     try:
         await DownloadManager.post_url(url, data=b'', headers={'Accept': 'application/json'}, redact_url=True)
     except Exception as e:
-        if __debug__: logger.debug('report install failed for %s: %s', fullname, e)
+        if __debug__: logger.debug('report install failed for %s: %s', fullname, type(e).__name__)
 
 
 async def report_badgehub_rating(fullname, revision, rating):
@@ -196,7 +196,7 @@ async def report_badgehub_rating(fullname, revision, rating):
             redact_url=True,
         )
     except Exception as e:
-        if __debug__: logger.debug('report rating failed for %s: %s', fullname, e)
+        if __debug__: logger.debug('report rating failed for %s: %s', fullname, type(e).__name__)
 
 
 class UPyStoreUpdateState:
@@ -405,7 +405,7 @@ class UPyStoreUpdateManager:
             try:
                 response = await upystore_source.fetch_updates(index_url)
             except Exception as e:
-                logger.error('download error: %s', e)
+                logger.error('download error: %s', type(e).__name__)
                 if DownloadManager.is_network_error(e):
                     self._set_state(UPyStoreUpdateState.WAITING_WIFI)
                 else:

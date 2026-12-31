@@ -214,7 +214,7 @@ class TestAppStoreAsyncRefresh(unittest.TestCase):
         # Provide a dummy JSON string that parses into one app.
         json_data = '[{"slug":"com.test.a","name":"Test","description":"sd","version":"1","categories":["test"]}]'
 
-        async def _fake_download(url):
+        async def _fake_download(url, redact_url=False):
             return json_data
 
         # Run download_app_index to completion
@@ -402,7 +402,7 @@ class TestAppStoreDataFlow(unittest.TestCase):
             },
         ])
 
-        async def _fake_download(url):
+        async def _fake_download(url, redact_url=False):
             return json_data
 
         orig_dl = dm.DownloadManager.download_url
@@ -523,7 +523,7 @@ class TestAppStoreHideWip(unittest.TestCase):
              "development_status": "work_in_progress"},
         ])
 
-        async def _fake_download(url):
+        async def _fake_download(url, redact_url=False):
             return json_data
 
         orig_list = AppManager._app_list
@@ -556,7 +556,7 @@ class TestAppStoreHideWip(unittest.TestCase):
              "development_status": "work_in_progress"},
         ])
 
-        async def _fake_download(url):
+        async def _fake_download(url, redact_url=False):
             return json_data
 
         orig_list = AppManager._app_list

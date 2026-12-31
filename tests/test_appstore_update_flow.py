@@ -305,7 +305,7 @@ class TestAppUpdateManagerCheck(unittest.TestCase):
     def _mock_download_url(self, return_value=None, exception=None):
         import mpos.net.download_manager as dm
 
-        async def _dl(url):
+        async def _dl(url, redact_url=False):
             if exception:
                 raise exception
             return return_value
@@ -841,7 +841,7 @@ class TestAppUpdateRunAll(unittest.TestCase):
         ]
         orig_dl = dm.DownloadManager.download_url
 
-        async def _fake_details(url):
+        async def _fake_details(url, redact_url=False):
             import json
             return json.dumps({
                 "version": {
@@ -1051,7 +1051,7 @@ class TestAppUpdateRunAllClearsUpdatableApps(unittest.TestCase):
 
         index_json = json.dumps([])
 
-        async def _fake_download(url):
+        async def _fake_download(url, redact_url=False):
             return index_json
 
         orig_download = dm.DownloadManager.download_url
@@ -1428,6 +1428,7 @@ class TestAppStoreIconPipelineResume(unittest.TestCase):
         store._icon_timer = None
         store._displayed_apps = []
         store._download_in_progress = False
+        store._failed_icons = set()
         store._has_foreground = True
         store._icon_pipeline = pipeline
         store.apps_list = MockLabel()
@@ -1624,7 +1625,7 @@ class TestAppStoreViewportIconLoader(unittest.TestCase):
         store._on_list_scroll(_FakeScrollEvent(lv.EVENT.SCROLL_BEGIN))
         tasks = []
         orig_create_task = mpos.TaskManager.create_task
-        mpos.TaskManager.create_task = lambda coro: tasks.append(coro)
+        mpos.TaskManager.create_task = lambda coro: tasks.append(coro) or coro
         try:
             store._load_viewport_icons(None)
             self.assertEqual(tasks, [])
@@ -1646,7 +1647,7 @@ class TestAppStoreViewportIconLoader(unittest.TestCase):
         store = self._make_store("download", 20, icon_url="http://x/a.mpk", stage="raw")
         tasks = []
         orig_create_task = mpos.TaskManager.create_task
-        mpos.TaskManager.create_task = lambda coro: tasks.append(coro)
+        mpos.TaskManager.create_task = lambda coro: tasks.append(coro) or coro
         try:
             store._load_viewport_icons(None)
             self.assertEqual(len(tasks), 1,
@@ -1788,7 +1789,7 @@ class TestAppUpdateNotificationsSetting(unittest.TestCase):
     def _mock_download_url(self, return_value=None, exception=None):
         import mpos.net.download_manager as dm
 
-        async def _dl(url):
+        async def _dl(url, redact_url=False):
             if exception:
                 raise exception
             return return_value
