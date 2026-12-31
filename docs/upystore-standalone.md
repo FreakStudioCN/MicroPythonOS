@@ -1,5 +1,7 @@
 # Independent uPyStore client
 
+[返回安装入口](../README.md) · 独立 uPyStore 1.1.5 为未发布源码，以下保留历史版本说明。
+
 uPyStore 1.1.4 (`com.freakstudio.upystore`) reuses the official MicroPythonOS
 AppStore interface and management flows as an independently installed app.
 The official `com.micropythonos.appstore` remains the BadgeHub client. No board,

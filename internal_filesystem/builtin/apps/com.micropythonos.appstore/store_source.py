@@ -102,14 +102,14 @@ async def request(url, timeout=35, **kwargs):
         await TaskManager.wait_for(wait_turn(), 120)
         return await TaskManager.wait_for(DownloadManager.download_url(url, **kwargs), timeout)
     except Exception as error:
-        logger.warning("APPSTORE_HTTP_FAILED %s %s %s", url, type(error).__name__, str(error))
+        logger.warning("APPSTORE_HTTP_FAILED %s", type(error).__name__)
         raise
     finally:
         _REQUESTS.remove(ticket)
 
 
 async def json_get(url, limit=2097152):
-    if __debug__: logger.debug("APPSTORE_SOURCE_REQUEST %s", url)
+    if __debug__: logger.debug("APPSTORE_SOURCE_REQUEST")
     if url.startswith(BASE_URL + "/"):
         response = bytearray()
 

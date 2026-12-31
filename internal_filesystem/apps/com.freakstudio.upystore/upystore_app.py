@@ -458,7 +458,6 @@ class UPyStore(Activity):
     def _icon_pipeline_changed(self, new_value):
         self._icon_pipeline = new_value
         self._stop_all_timers()
-        self._download_in_progress = False
         if new_value != 'none' and hasattr(self, 'apps_list') and self.apps_list:
             if any(getattr(app, 'image_icon_widget', None) is None for app in self.apps):
                 # Rows were built while icons were disabled: onResume rebuilds
@@ -635,7 +634,6 @@ class UPyStore(Activity):
             logger.warning("update reconciliation failed: %s", error)
 
         self._stop_all_timers()
-        self._download_in_progress = False
 
         if __debug__: logger.debug('hiding please wait label')
         try:
@@ -659,6 +657,8 @@ class UPyStore(Activity):
         self.apps_list.set_size(lv.pct(100), list_h)
         self.apps_list.align(lv.ALIGN.TOP_LEFT, 0, list_top)
         self._icon_widgets = {}
+        # Retry failed URLs only when the list is rebuilt, not on every timer tick.
+        self._failed_icons = set()
         self._update_labels = {}
         self._displayed_apps = []
         if __debug__: logger.debug('create_apps_list iterating')
@@ -931,14 +931,15 @@ class UPyStore(Activity):
                     try:
                         widget.set_src(dsc)
                         widget.set_scale(4 * 256)
-                    except Exception:
-                        pass
+                    except Exception as error:
+                        logger.warning("Icon preview failed for %s: %s", app.fullname, type(error).__name__)
             return blurhash_left, raw_left
         if target >= 3 and app.icon_url and not app.icon_data:
             if self._download_in_progress:
                 return blurhash_left, raw_left
-            self._download_in_progress = True
-            TaskManager.create_task(self._do_download(app))
+            if app.icon_url not in self._failed_icons:
+                task = TaskManager.create_task(self._do_download(app, self._failed_icons))
+                self._download_in_progress = task is not None
         return blurhash_left, raw_left
 
     def _set_raw_icon(self, app):
@@ -956,17 +957,22 @@ class UPyStore(Activity):
         widget.set_src(dsc)
         widget.set_scale(256)
 
-    async def _do_download(self, app):
+    async def _do_download(self, app, failed_icons):
         try:
             app.icon_data = await upystore_source.request(app.icon_url, timeout=10)
-        except Exception:
-            pass
-        self._download_in_progress = False
-        if app.icon_data and self.has_foreground():
+            if not app.icon_data:
+                failed_icons.add(app.icon_url)
+                logger.warning("Empty icon for %s", app.fullname)
+        except Exception as error:
+            failed_icons.add(app.icon_url)
+            logger.warning("Icon download failed for %s: %s", app.fullname, type(error).__name__)
+        finally:
+            self._download_in_progress = False
+        if failed_icons is self._failed_icons and app.icon_data and self.has_foreground():
             try:
                 self._set_icon_widget(app)
-            except Exception:
-                pass
+            except Exception as error:
+                logger.warning("Icon display failed for %s: %s", app.fullname, type(error).__name__)
 
     def _restore_cached_icon(self, app, widget):
         if hasattr(app, '_icon_dsc') and app._icon_dsc is not None:
